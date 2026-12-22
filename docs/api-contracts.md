@@ -1,6 +1,6 @@
 # Contrat API et modèles Flutter
 
-Le backend est la source de vérité des contrats : DTO, enums et schémas de requête viennent des contrôleurs et modèles du projet `Dto`. Le document OpenAPI est exposé sur `/api/openapi/v1.json` uniquement si `OpenApi__Enabled=true`. La normalisation du schéma garde les enums en chaînes comme le JSON System.Text.Json et rend les nombres/listes compatibles avec le générateur Dart.
+Le backend est la source de vérité des contrats : DTO, enums et schémas de requête viennent des contrôleurs et modèles du projet `Dto`. Le document OpenAPI est exposé sur `/api/openapi/v1.json` uniquement si `OpenApi__Enabled=true` en configuration ASP.NET directe (`OPENAPI_ENABLED=true` dans le `.env` Compose). La normalisation du schéma garde les enums en chaînes comme le JSON System.Text.Json et rend les nombres/listes compatibles avec le générateur Dart.
 
 ## Code généré
 
@@ -16,7 +16,7 @@ Le script récupère le document, lance la version figée du générateur dans u
 
 ## Watcher Docker de développement
 
-Copier `.env.example` vers `.env`, puis démarrer l’API, PostgreSQL et le watcher :
+Copier `.env.example` vers `.env`, puis démarrer l’API, PostgreSQL et le watcher. Le fichier utilise les clés `UPPER_SNAKE_CASE` documentées dans `docs/configuration.md` :
 
 ```sh
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build

@@ -5,8 +5,8 @@ Suivi personnel des parties classées Overwatch, avec un backend .NET 10, une AP
 ## Démarrage avec Docker
 
 1. Copier `.env.example` vers `.env`.
-2. Remplacer les mots de passe et `Auth__Jwt__SigningKey` par des valeurs uniques. La clé JWT doit contenir au moins 32 octets UTF-8.
-3. Vérifier `Auth__Admin__Email` et `Auth__Admin__Password` pour créer le compte Admin local au premier démarrage, ou configurer OIDC.
+2. Remplacer les mots de passe et `AUTH_JWT_SIGNING_KEY` par des valeurs uniques. La clé JWT doit contenir au moins 32 octets UTF-8.
+3. Vérifier `AUTH_ADMIN_EMAIL` et `AUTH_ADMIN_PASSWORD` pour créer le compte Admin local au premier démarrage, ou configurer OIDC.
 4. Lancer la pile :
 
 ```sh
@@ -14,6 +14,8 @@ docker compose up --build
 ```
 
 L’application Web est servie sur `http://localhost:8080` par défaut. PostgreSQL est créé, migré et seedé par l’API ; le seed ajoute les données manquantes sans écraser les modifications existantes. Les données PostgreSQL sont conservées dans le volume `postgres_data`.
+
+Les clés de `.env` sont en `UPPER_SNAKE_CASE` et Compose les traduit vers la configuration ASP.NET. Si tu as déjà un `.env`, renomme ses anciennes clés avant de lancer les nouvelles configurations ; le tableau de correspondance est dans `docs/configuration.md`.
 
 ## Développement
 
@@ -48,7 +50,7 @@ dotnet user-secrets set --project OverwatchTracker.Api/OverwatchTracker.Api.cspr
 dotnet user-secrets set --project OverwatchTracker.Api/OverwatchTracker.Api.csproj "Auth:Jwt:SigningKey" "local-development-signing-key-change-this-before-use-123456"
 ```
 
-Le profil API autorise CORS uniquement depuis les origines Flutter locales `http://localhost:5001` et `http://127.0.0.1:5001`. Pour les autres profils, configurer `Cors__AllowedOrigins` explicitement. Dans Docker, le front nginx et l’API partagent la même origine et CORS reste désactivé par défaut.
+Le profil API autorise CORS uniquement depuis les origines Flutter locales `http://localhost:5001` et `http://127.0.0.1:5001`. Pour les autres profils, configurer `Cors__AllowedOrigins` explicitement ; dans le `.env` utilisé par Compose, la clé correspondante est `CORS_ALLOWED_ORIGINS`. Dans Docker, le front nginx et l’API partagent la même origine et CORS reste désactivé par défaut.
 
 La configuration partagée `.run/Docker Compose (development).run.xml` lance la pile API de développement avec `docker-compose.yml` et `docker-compose.dev.yml`, en reconstruisant les images. Après avoir configuré une connexion Docker dans Rider et copié `.env.example` vers `.env`, sélectionnez `Docker Compose (development)` dans les configurations d’exécution. Le front nginx de production n’est pas démarré ; l’API est disponible sur `http://localhost:8080`, et PostgreSQL utilise le volume dédié `postgres_dev_data`. Arrêter cette configuration ne supprime pas le volume ni les données.
 
@@ -68,7 +70,7 @@ Pour un développement local où l’API n’est pas proxifiée par nginx, défi
 
 ### Contrats OpenAPI et génération Flutter
 
-Le backend définit les contrats OpenAPI ; les modèles et sérialiseurs Dart générés se trouvent dans `front/lib/api/generated/` et ne doivent pas être édités manuellement. Pour lancer la génération une fois, démarre une API avec `OpenApi__Enabled=true`, puis exécute `OPENAPI_URL=http://localhost:8080/api/openapi/v1.json bash scripts/generate-api-client.sh`.
+Le backend définit les contrats OpenAPI ; les modèles et sérialiseurs Dart générés se trouvent dans `front/lib/api/generated/` et ne doivent pas être édités manuellement. Pour lancer la génération une fois, démarre une API avec `OpenApi__Enabled=true` (ou `OPENAPI_ENABLED=true` dans `.env` avec Compose), puis exécute `OPENAPI_URL=http://localhost:8080/api/openapi/v1.json bash scripts/generate-api-client.sh`.
 
 Pour un développement API conteneurisé avec régénération automatique, copie `.env.example` vers `.env`, puis lance `docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build`. Cette configuration utilise un volume PostgreSQL distinct, le watcher OpenAPI et une API accessible sur `http://localhost:8080`; elle ne démarre pas le front nginx de production. Les workflows GitHub Actions régénèrent le contrat et échouent si les modèles versionnés sont obsolètes. Voir `docs/api-contracts.md`.
 

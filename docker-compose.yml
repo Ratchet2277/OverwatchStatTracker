@@ -22,29 +22,29 @@ services:
     restart: unless-stopped
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT}
-      ConnectionStrings__TrackerDB: "${ConnectionStrings__TrackerDB}"
-      Database__AutoMigrate: ${Database__AutoMigrate}
-      Database__Seed: ${Database__Seed}
-      OpenApi__Enabled: ${OpenApi__Enabled:-false}
-      Cors__AllowedOrigins: ${Cors__AllowedOrigins:-}
-      Auth__Jwt__SigningKey: ${Auth__Jwt__SigningKey}
-      Auth__Jwt__Issuer: ${Auth__Jwt__Issuer}
-      Auth__Jwt__AccessTokenMinutes: ${Auth__Jwt__AccessTokenMinutes}
-      Auth__Jwt__RefreshTokenDays: ${Auth__Jwt__RefreshTokenDays}
-      Auth__Local__Enabled: ${Auth__Local__Enabled}
-      Auth__Local__AllowRegistration: ${Auth__Local__AllowRegistration}
-      Auth__Admin__Email: ${Auth__Admin__Email}
-      Auth__Admin__Password: ${Auth__Admin__Password}
-      Auth__Oidc__Enabled: ${Auth__Oidc__Enabled}
-      Auth__Oidc__Authority: ${Auth__Oidc__Authority}
-      Auth__Oidc__ClientId: ${Auth__Oidc__ClientId}
-      Auth__Oidc__ClientSecret: ${Auth__Oidc__ClientSecret}
-      Auth__Oidc__Scopes: ${Auth__Oidc__Scopes}
-      Auth__Oidc__GroupsClaim: ${Auth__Oidc__GroupsClaim}
-      Auth__Oidc__AdminGroup: ${Auth__Oidc__AdminGroup}
-      Auth__Oidc__DisplayName: ${Auth__Oidc__DisplayName}
-      Auth__AllowedRedirectUris: ${Auth__AllowedRedirectUris}
-      App__PublicUrl: ${App__PublicUrl}
+      ConnectionStrings__TrackerDB: "${TRACKER_DB_CONNECTION_STRING}"
+      Database__AutoMigrate: ${DATABASE_AUTO_MIGRATE}
+      Database__Seed: ${DATABASE_SEED}
+      OpenApi__Enabled: ${OPENAPI_ENABLED:-false}
+      Cors__AllowedOrigins: ${CORS_ALLOWED_ORIGINS:-}
+      Auth__Jwt__SigningKey: ${AUTH_JWT_SIGNING_KEY}
+      Auth__Jwt__Issuer: ${AUTH_JWT_ISSUER}
+      Auth__Jwt__AccessTokenMinutes: ${AUTH_JWT_ACCESS_TOKEN_MINUTES}
+      Auth__Jwt__RefreshTokenDays: ${AUTH_JWT_REFRESH_TOKEN_DAYS}
+      Auth__Local__Enabled: ${AUTH_LOCAL_ENABLED}
+      Auth__Local__AllowRegistration: ${AUTH_LOCAL_ALLOW_REGISTRATION}
+      Auth__Admin__Email: ${AUTH_ADMIN_EMAIL}
+      Auth__Admin__Password: ${AUTH_ADMIN_PASSWORD}
+      Auth__Oidc__Enabled: ${AUTH_OIDC_ENABLED}
+      Auth__Oidc__Authority: ${AUTH_OIDC_AUTHORITY}
+      Auth__Oidc__ClientId: ${AUTH_OIDC_CLIENT_ID}
+      Auth__Oidc__ClientSecret: ${AUTH_OIDC_CLIENT_SECRET}
+      Auth__Oidc__Scopes: ${AUTH_OIDC_SCOPES}
+      Auth__Oidc__GroupsClaim: ${AUTH_OIDC_GROUPS_CLAIM}
+      Auth__Oidc__AdminGroup: ${AUTH_OIDC_ADMIN_GROUP}
+      Auth__Oidc__DisplayName: ${AUTH_OIDC_DISPLAY_NAME}
+      Auth__AllowedRedirectUris: ${AUTH_ALLOWED_REDIRECT_URIS}
+      App__PublicUrl: ${APP_PUBLIC_URL}
       DataProtection__KeyRingPath: /home/app/.aspnet/DataProtection-Keys
     volumes:
       - data_protection_keys:/home/app/.aspnet/DataProtection-Keys

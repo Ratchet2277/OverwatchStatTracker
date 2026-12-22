@@ -30,5 +30,5 @@ Les slugs sont des identifiants stables en minuscules ASCII, chiffres et traits 
 
 ## Attribution du rôle Admin
 
-- **Login local** : `Auth__Admin__Email` et `Auth__Admin__Password` créent le compte initial au démarrage si nécessaire.
-- **OIDC** : `Auth__Oidc__GroupsClaim` désigne le claim de groupes et `Auth__Oidc__AdminGroup` le groupe autorisé. À chaque callback, l’API ajoute ou retire le rôle `Admin` pour refléter l’appartenance au groupe.
+- **Login local** : `AUTH_ADMIN_EMAIL` et `AUTH_ADMIN_PASSWORD` créent le compte initial au démarrage si nécessaire dans la configuration Compose `.env`.
+- **OIDC** : `AUTH_OIDC_GROUPS_CLAIM` désigne le claim de groupes et `AUTH_OIDC_ADMIN_GROUP` le groupe autorisé. À chaque callback, l’API ajoute ou retire le rôle `Admin` pour refléter l’appartenance au groupe.

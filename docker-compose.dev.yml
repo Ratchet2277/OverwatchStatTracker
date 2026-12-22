@@ -21,8 +21,8 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__TrackerDB: Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};GSS Encryption Mode=Disable
       OpenApi__Enabled: "true"
-      Cors__AllowedOrigins: "${Cors__AllowedOrigins:-http://localhost:5001;http://127.0.0.1:5001}"
-      Auth__Jwt__SigningKey: ${Auth__Jwt__SigningKey:-local-openapi-dev-signing-key-change-before-use-123456}
+      Cors__AllowedOrigins: "${CORS_ALLOWED_ORIGINS:-http://localhost:5001;http://127.0.0.1:5001}"
+      Auth__Jwt__SigningKey: ${AUTH_JWT_SIGNING_KEY:-local-openapi-dev-signing-key-change-before-use-123456}
       Auth__Local__Enabled: "true"
       Auth__Local__AllowRegistration: "true"
       Auth__Oidc__Enabled: "false"
