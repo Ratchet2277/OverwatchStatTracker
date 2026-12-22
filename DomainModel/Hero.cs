@@ -1,5 +1,3 @@
-﻿using System.Collections.ObjectModel;
-using System.Text.Json.Serialization;
 using DomainModel.Types;
 
 namespace DomainModel;
@@ -7,11 +5,11 @@ namespace DomainModel;
 public class Hero
 {
     public int Id { get; set; }
-    public string Name { get; set; }
+    public required string Slug { get; set; }
+    public required string Name { get; set; }
     public Role Role { get; set; }
-    public string ImageUrl { get; set; }
-
-    [JsonIgnore] public virtual Collection<Season> Seasons { get; set; }
-
-    [JsonIgnore] public virtual Collection<Game> Games { get; set; }
+    public string? SubRole { get; set; }
+    public string? ImageUrl { get; set; }
+    public List<Season> Seasons { get; set; } = [];
+    public List<Game> Games { get; set; } = [];
 }

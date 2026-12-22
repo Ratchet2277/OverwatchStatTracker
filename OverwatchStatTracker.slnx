@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/tests/">
+    <Project Path="tests/Business.Tests/Business.Tests.csproj" />
+    <Project Path="tests/Api.Tests/Api.Tests.csproj" />
+  </Folder>
+  <Project Path="Business.Contracts/Business.Contracts.csproj" />
+  <Project Path="Business/Business.csproj" />
+  <Project Path="DAL/DAL.csproj" />
+  <Project Path="Dto/Dto.csproj" />
+  <Project Path="DomainModel/DomainModel.csproj" />
+  <Project Path="OverwatchTracker.Api/OverwatchTracker.Api.csproj" />
+  <Project Path="Repository.Contracts/Repository.Contracts.csproj" />
+  <Project Path="Repository/Repository.csproj" />
+</Solution>

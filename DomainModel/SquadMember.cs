@@ -1,4 +1,3 @@
-﻿using System.Collections.ObjectModel;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 using DomainModel.Types;
@@ -9,10 +8,10 @@ public class SquadMember
 {
     [Required] public int Id { get; set; }
 
-    [Required, StringLength(50)] public string Name { get; set; }
+    [Required, StringLength(50)] public string Name { get; set; } = string.Empty;
     public Role Role { get; set; }
 
-    [Required] public virtual User MainUser { get; set; }
+    [Required] public User MainUser { get; set; } = null!;
 
-    [JsonIgnore] public virtual Collection<Game> Games { get; set; }
+    [JsonIgnore] public List<Game> Games { get; set; } = [];
 }

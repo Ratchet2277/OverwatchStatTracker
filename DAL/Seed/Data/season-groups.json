@@ -1,0 +1,25 @@
+[
+  {
+    "name": "Saison 6 (2026) – Chasing Shadows",
+    "number": 6,
+    "startDate": "2026-12-08",
+    "endDate": null,
+    "seasons": [
+      {
+        "gameModeSlug": "5v5-role-queue",
+        "heroPool": "All",
+        "mapPool": "Competitive"
+      },
+      {
+        "gameModeSlug": "6v6-open-queue",
+        "heroPool": "All",
+        "mapPool": "Competitive"
+      },
+      {
+        "gameModeSlug": "stadium",
+        "heroPool": "StadiumEligible",
+        "mapPool": "Stadium"
+      }
+    ]
+  }
+]

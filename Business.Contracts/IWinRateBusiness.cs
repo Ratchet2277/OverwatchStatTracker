@@ -1,15 +1,29 @@
-﻿#nullable enable
-using System;
-using System.Threading.Tasks;
 using DomainModel.Types;
-using ViewModel.Contract;
+using Dto;
 
 namespace Business.Contracts;
 
 public interface IWinRateBusiness
 {
-    public Task<IChartJsOptions?> ByHero(Role? role = null);
-    public Task<IChartJsOptions?> ByType();
-    public Task<IChartJsOptions?> ByWeekDays();
-    public Task<IChartJsOptions?> ByHours(DayOfWeek? dayOfWeek = null);
+    Task<SeriesDto> ByHeroAsync(
+        int seasonId,
+        QueueType? queue,
+        Role? role = null,
+        CancellationToken cancellationToken = default);
+
+    Task<SeriesDto> ByQueueAsync(
+        int seasonId,
+        QueueType? queue,
+        CancellationToken cancellationToken = default);
+
+    Task<SeriesDto> ByWeekdayAsync(
+        int seasonId,
+        QueueType? queue,
+        CancellationToken cancellationToken = default);
+
+    Task<SeriesDto> ByHourAsync(
+        int seasonId,
+        QueueType? queue,
+        DayOfWeek? dayOfWeek = null,
+        CancellationToken cancellationToken = default);
 }

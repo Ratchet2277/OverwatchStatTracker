@@ -2,9 +2,11 @@
 
 public enum MapType
 {
-    Assault,
-    Payload,
-    Hybrid,
     Control,
-    Push
+    Escort,
+    Hybrid,
+    Push,
+    Flashpoint,
+    Clash,
+    PayloadRace
 }

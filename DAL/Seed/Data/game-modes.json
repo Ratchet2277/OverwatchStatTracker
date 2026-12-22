@@ -1,0 +1,29 @@
+[
+  {
+    "slug": "5v5-role-queue",
+    "name": "5v5 Role Queue",
+    "teamSize": 5,
+    "rankSystem": "Standard",
+    "allowedQueues": 15,
+    "displayOrder": 1,
+    "isActive": true
+  },
+  {
+    "slug": "6v6-open-queue",
+    "name": "6v6 Open Queue",
+    "teamSize": 6,
+    "rankSystem": "Standard",
+    "allowedQueues": 8,
+    "displayOrder": 2,
+    "isActive": true
+  },
+  {
+    "slug": "stadium",
+    "name": "Stadium",
+    "teamSize": 5,
+    "rankSystem": "Stadium",
+    "allowedQueues": 7,
+    "displayOrder": 3,
+    "isActive": true
+  }
+]

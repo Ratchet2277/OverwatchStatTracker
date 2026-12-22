@@ -1,12 +1,9 @@
-﻿using System.Security.Claims;
-using DomainModel;
-using Microsoft.AspNetCore.Identity;
+using Business.Contracts;
 
 namespace Business;
 
-public abstract class BaseBusiness(UserManager<User> userManager, ClaimsPrincipal user)
+public abstract class BaseBusiness(ICurrentUser currentUser)
 {
-    protected readonly ClaimsPrincipal UClaimsPrincipal = user;
-
-    protected readonly UserManager<User> UserManager = userManager;
+    protected string CurrentUserId => currentUser.Id
+        ?? throw new UnauthorizedAccessException("An authenticated user is required for this operation.");
 }

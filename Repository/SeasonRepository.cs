@@ -29,6 +29,8 @@ public class SeasonRepository(TrackerContext context) : BaseRepository<Season>(c
 
     public async Task<Season?> LastSeason()
     {
-        return await Context.Seasons.OrderByDescending(s => s.Number).FirstAsync();
+        return await Context.Seasons
+            .OrderByDescending(season => season.SeasonGroup.StartDate)
+            .FirstOrDefaultAsync();
     }
 }

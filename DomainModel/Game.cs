@@ -1,7 +1,4 @@
-﻿using System;
-using System.Collections.ObjectModel;
 using System.ComponentModel.DataAnnotations;
-using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.Json.Serialization;
 using DomainModel.Types;
 
@@ -10,28 +7,29 @@ namespace DomainModel;
 public class Game
 {
     public int Id { get; set; }
+    public required string UserId { get; set; }
+    public int SeasonId { get; set; }
+    public QueueType Queue { get; set; }
+    public int MapId { get; set; }
+    public List<Hero> Heroes { get; set; } = [];
+    public List<SquadMember> SquadMembers { get; set; } = [];
 
-    [Range(0, 5000)] [Required] public int Sr { get; set; }
+    [Range(0, int.MaxValue)]
+    public int AllyScore { get; set; }
+
+    [Range(0, int.MaxValue)]
+    public int EnemyScore { get; set; }
 
     public bool IsPlacement { get; set; }
-    public DateTime DateTime { get; set; }
+    public DateTimeOffset PlayedAt { get; set; }
+    public Rank Rank { get; set; } = new(0, 5, 0);
 
-    [JsonIgnore] public virtual Collection<Hero> Heroes { get; set; }
+    [JsonIgnore]
+    public Map Map { get; set; } = null!;
 
-    [JsonIgnore] public virtual Map Map { get; set; }
+    [JsonIgnore]
+    public User User { get; set; } = null!;
 
-    [Range(0, int.MaxValue)] [Required] public int AllieScore { get; set; }
-
-    [Range(0, int.MaxValue)] [Required] public int EnemyScore { get; set; }
-    public GameType Type { get; set; }
-
-    [JsonIgnore] public virtual Collection<SquadMember> SquadMembers { get; set; } = new();
-
-    [JsonIgnore] public virtual User User { get; set; }
-
-    [JsonIgnore] public virtual Season Season { get; set; }
-
-    [NotMapped] public string[] NewSquadMembers { get; set; } = Array.Empty<string>();
-    [NotMapped] public int[] NewHeroes { get; set; } = Array.Empty<int>();
-    [NotMapped] public int NewMap { get; set; }
+    [JsonIgnore]
+    public Season Season { get; set; } = null!;
 }

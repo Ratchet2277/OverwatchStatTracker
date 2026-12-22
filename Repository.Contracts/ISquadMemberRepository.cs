@@ -1,13 +1,17 @@
-﻿#nullable enable
-using System.Linq;
 using DomainModel;
 
 namespace Repository.Contracts;
 
-public interface ISquadMemberRepository : IBaseRepository<SquadMember>
+public interface ISquadMemberRepository
 {
-    public IQueryable<SquadMember>? Query { get; }
-    public ISquadMemberRepository Find(User user);
-    public bool Any();
-    public ISquadMemberRepository ByName(string name);
+    Task<IReadOnlyList<SquadMember>> GetOrCreateForUserAsync(
+        string userId,
+        IReadOnlyList<string> names,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<string>> SearchForUserAsync(
+        string userId,
+        string term,
+        int limit,
+        CancellationToken cancellationToken = default);
 }

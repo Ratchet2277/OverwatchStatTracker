@@ -1,107 +1,167 @@
-﻿#nullable enable
-using System;
-using System.Collections.ObjectModel;
-using System.Linq;
-using System.Security.Claims;
-using System.Threading.Tasks;
+using System.ComponentModel.DataAnnotations;
 using Business.Contracts;
-using DAL;
-using DataModel;
 using DomainModel;
 using DomainModel.Types;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Repository.Contracts;
-using ViewModel.Contract;
+using Dto;
 
 namespace Business;
 
-public class GamesBusiness(
-    UserManager<User> userManager,
-    ClaimsPrincipal user,
-    ISeasonBusiness seasonBusiness,
+public sealed class GamesBusiness(
+    ICurrentUser currentUser,
     IGameRepository repository,
-    TrackerContext context,
+    ISeasonGroupRepository seasonRepository,
     ISquadMemberBusiness squadMemberBusiness)
-    : BaseBusiness(userManager, user), IGameBusiness
+    : BaseBusiness(currentUser), IGameBusiness
 {
-    public async Task<IPagination<Game>> GetGames(int page = 1, int? pageSize = 10, GameType? type = null)
+    public async Task<PagedResult<GameDto>> GetGamesAsync(
+        int seasonId,
+        QueueType? queue,
+        int page = 1,
+        int pageSize = 20,
+        CancellationToken cancellationToken = default)
     {
-        var season = await seasonBusiness.GetLastSeason();
-        var currentUser = await UserManager.GetUserAsync(UClaimsPrincipal);
+        if (page < 1 || pageSize is < 1 or > 100)
+        {
+            throw new ValidationException("Page must be positive and pageSize must be between 1 and 100.");
+        }
 
-        var query = season.Games.Where(g => g.User == currentUser && (type is null || g.Type == type))
-            .OrderByDescending(g => g.DateTime);
+        var query = repository.ForUser(CurrentUserId, seasonId, queue);
+        var totalCount = await query.CountAsync(cancellationToken);
+        var games = await query
+            .OrderByDescending(game => game.PlayedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
 
-        return new Pagination<Game>(query, page, pageSize);
+        return new PagedResult<GameDto>(games.Select(DtoMapper.ToDto).ToList(), totalCount, page, pageSize);
     }
 
-    public async Task<Game?> GetPreviousGame(Game game, bool allowPlacement = false)
+    public async Task<GameDto?> GetAsync(int id, CancellationToken cancellationToken = default)
     {
-        var currentUser = await UserManager.GetUserAsync(UClaimsPrincipal);
-        var season = await seasonBusiness.GetLastSeason();
+        var game = await repository.GetForUserAsync(id, CurrentUserId, cancellationToken);
+        return game is null ? null : DtoMapper.ToDto(game);
+    }
 
-        var previousGameQuery = repository.Find(currentUser, allowPlacement)
-            .ByType(game.Type)
-            .BySeason(season).Query?.Where(g => g.DateTime < game.DateTime && g.Type == game.Type)
-            .OrderByDescending(g => g.DateTime);
+    public async Task<GameDto> AddAsync(SaveGameRequest request, CancellationToken cancellationToken = default)
+    {
+        var game = await BuildGameAsync(request, cancellationToken);
+        await repository.Add(game);
+        return DtoMapper.ToDto(game);
+    }
 
-        if (previousGameQuery is null)
+    public async Task<GameDto?> UpdateAsync(
+        int id,
+        SaveGameRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var existingGame = await repository.GetForUserAsync(id, CurrentUserId, cancellationToken);
+        if (existingGame is null)
+        {
             return null;
+        }
 
-        if (!await previousGameQuery.AnyAsync())
-            return null;
+        var updatedGame = await BuildGameAsync(request, cancellationToken);
+        existingGame.SeasonId = updatedGame.SeasonId;
+        existingGame.Season = updatedGame.Season;
+        existingGame.Queue = updatedGame.Queue;
+        existingGame.MapId = updatedGame.MapId;
+        existingGame.Map = updatedGame.Map;
+        existingGame.Heroes = updatedGame.Heroes;
+        existingGame.SquadMembers = updatedGame.SquadMembers;
+        existingGame.AllyScore = updatedGame.AllyScore;
+        existingGame.EnemyScore = updatedGame.EnemyScore;
+        existingGame.IsPlacement = updatedGame.IsPlacement;
+        existingGame.PlayedAt = updatedGame.PlayedAt;
+        existingGame.Rank = updatedGame.Rank;
 
-        var previousGame = await previousGameQuery.FirstAsync();
-
-        return previousGame;
+        await repository.Update(existingGame);
+        return DtoMapper.ToDto(existingGame);
     }
 
-    public async Task<Game?> Get(int id)
+    public Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default) =>
+        repository.DeleteForUserAsync(id, CurrentUserId, cancellationToken);
+
+    private async Task<Game> BuildGameAsync(SaveGameRequest request, CancellationToken cancellationToken)
     {
-        return await repository.Get(id);
+        if (request.HeroIds is null || request.HeroIds.Count == 0)
+        {
+            throw new ValidationException("At least one hero must be selected.");
+        }
+
+        if (request.SquadMembers is null)
+        {
+            throw new ValidationException("Squad member names cannot be null.");
+        }
+
+        if (request.SquadMembers.Any(name => name is null || name.Trim().Length > 50))
+        {
+            throw new ValidationException("Squad member names must be 50 characters or fewer.");
+        }
+
+        if (request.PlayedAt == default)
+        {
+            throw new ValidationException("PlayedAt must be specified.");
+        }
+
+        if (request.Rank is null)
+        {
+            throw new ValidationException("Rank must be specified.");
+        }
+
+        var season = await seasonRepository.GetForGameAsync(request.SeasonId, cancellationToken)
+            ?? throw new ValidationException("The selected season does not exist.");
+        var queueFlag = ToQueueFlag(request.Queue);
+        if (queueFlag == QueueFlags.None || (season.GameMode.AllowedQueues & queueFlag) == 0)
+        {
+            throw new ValidationException("The selected queue is not allowed for this game mode.");
+        }
+
+        var rank = new Rank(request.Rank.Tier, request.Rank.Division, request.Rank.Progress);
+        if (!rank.IsValidFor(season.GameMode.RankSystem))
+        {
+            throw new ValidationException("The rank is outside the bounds for this game mode.");
+        }
+
+        var heroIds = request.HeroIds.Distinct().ToHashSet();
+        var heroes = season.HeroPool.Where(hero => heroIds.Contains(hero.Id)).ToList();
+        if (heroes.Count != heroIds.Count)
+        {
+            throw new ValidationException("Every selected hero must belong to the season pool.");
+        }
+
+        var map = season.MapPool.SingleOrDefault(map => map.Id == request.MapId)
+            ?? throw new ValidationException("The selected map does not belong to the season pool.");
+        var squadMembers = await squadMemberBusiness.GetOrCreateAsync(
+            CurrentUserId,
+            request.SquadMembers,
+            cancellationToken);
+
+        return new Game
+        {
+            UserId = CurrentUserId,
+            SeasonId = season.Id,
+            Season = season,
+            Queue = request.Queue,
+            MapId = map.Id,
+            Map = map,
+            Heroes = heroes,
+            SquadMembers = squadMembers.ToList(),
+            AllyScore = request.AllyScore,
+            EnemyScore = request.EnemyScore,
+            IsPlacement = request.IsPlacement,
+            PlayedAt = request.PlayedAt.ToUniversalTime(),
+            Rank = rank
+        };
     }
 
-    public async Task Add(Game entity)
+    private static QueueFlags ToQueueFlag(QueueType queue) => queue switch
     {
-        if (entity.User is null)
-            throw new ArgumentException("Game.User must be set before being added to the repository");
-
-        entity.DateTime = DateTime.Now;
-        entity.Map = await context.Maps.FindAsync(entity.NewMap);
-        var newHeroes = entity.NewHeroes;
-        entity.Heroes =
-            new Collection<Hero>(await context.Heroes.Where(h => newHeroes.Contains(h.Id)).ToListAsync());
-
-        if (entity.NewSquadMembers.Length > 0)
-            squadMemberBusiness.EditSquadMemberList(ref entity, entity.NewSquadMembers);
-
-        await repository.Add(entity);
-    }
-
-    public async Task Update(Game entity)
-    {
-        var game = await repository.Get(entity.Id);
-
-        if (game is null)
-            throw new ArgumentException("Game not found in database");
-
-        game.AllieScore = entity.AllieScore;
-        game.EnemyScore = entity.EnemyScore;
-        game.Type = entity.Type;
-        game.Sr = entity.Sr;
-        game.IsPlacement = entity.IsPlacement;
-
-        if (game.Map.Id != entity.NewMap) game.Map = await context.Maps.FindAsync(entity.NewMap);
-
-        foreach (var heroToDel in game.Heroes.Where(h => !entity.NewHeroes.Contains(h.Id)).ToList())
-            game.Heroes.Remove(heroToDel);
-
-        foreach (var heroToAdd in context.Heroes.Where(h =>
-                     entity.NewHeroes.Contains(h.Id) && !game.Heroes.Contains(h))) game.Heroes.Add(heroToAdd);
-
-        squadMemberBusiness.EditSquadMemberList(ref game, entity.NewSquadMembers);
-
-        await repository.Update(game);
-    }
+        QueueType.Tank => QueueFlags.Tank,
+        QueueType.Damage => QueueFlags.Damage,
+        QueueType.Support => QueueFlags.Support,
+        QueueType.Open => QueueFlags.Open,
+        _ => QueueFlags.None
+    };
 }

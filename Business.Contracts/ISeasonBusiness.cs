@@ -1,9 +1,17 @@
-﻿using System.Threading.Tasks;
-using DomainModel;
+using Dto;
 
 namespace Business.Contracts;
 
 public interface ISeasonBusiness
 {
-    public Task<Season> GetLastSeason();
+    Task<IReadOnlyList<SeasonSummaryDto>> GetSeasonsByModeAsync(
+        int modeId,
+        CancellationToken cancellationToken = default);
+
+    Task<SeasonDto?> GetCurrentSeasonAsync(
+        int modeId,
+        DateOnly today,
+        CancellationToken cancellationToken = default);
+
+    Task<SeasonDto?> GetSeasonAsync(int seasonId, CancellationToken cancellationToken = default);
 }

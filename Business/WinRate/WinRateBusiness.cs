@@ -1,160 +1,124 @@
-﻿#nullable enable
-using System.Collections.Generic;
-using System.Linq;
-using System.Security.Claims;
-using System.Threading.Tasks;
 using Business.Contracts;
-using DataModel;
 using DomainModel;
 using DomainModel.Types;
-using Microsoft.AspNetCore.Identity;
+using Dto;
+using Microsoft.EntityFrameworkCore;
 using Repository.Contracts;
-using ViewModel.Contract;
 
 namespace Business.WinRate;
 
-public partial class WinRateBusiness(
-    UserManager<User> userManager,
-    ISeasonBusiness seasonBusiness,
-    ClaimsPrincipal user,
-    IGameRepository repository)
-    : BaseBusiness(userManager,
-        user), IWinRateBusiness
+public sealed class WinRateBusiness(ICurrentUser currentUser, IGameRepository repository)
+    : BaseBusiness(currentUser), IWinRateBusiness
 {
-    private const string WinColor = "#03a9f4";
-    private const string DrawColor = "#ffeb3b";
-    private const string LoseColor = "#f44336";
-
-    public async Task<IChartJsOptions?> ByHero(Role? role = null)
+    public async Task<SeriesDto> ByHeroAsync(
+        int seasonId,
+        QueueType? queue,
+        Role? role = null,
+        CancellationToken cancellationToken = default)
     {
-        var season = await seasonBusiness.GetLastSeason();
-        var currentUser = await UserManager.GetUserAsync(UClaimsPrincipal);
+        var games = await GetGamesAsync(seasonId, queue, cancellationToken);
+        var groups = games
+            .SelectMany(game => game.Heroes)
+            .DistinctBy(hero => hero.Id)
+            .Where(hero => role is null || hero.Role == role)
+            .Select(hero => new OutcomeGroup(
+                hero.Name,
+                games.Where(game => game.Heroes.Any(gameHero => gameHero.Id == hero.Id)).ToList()))
+            .OrderByDescending(group => GetRates(group.Games).Win)
+            .ToList();
 
-        var data = new ChartJsData<double>
-        {
-            Labels = [],
-            DataSets =
+        return BuildSeries(groups);
+    }
+
+    public async Task<SeriesDto> ByQueueAsync(
+        int seasonId,
+        QueueType? queue,
+        CancellationToken cancellationToken = default)
+    {
+        var games = await GetGamesAsync(seasonId, queue, cancellationToken);
+        var groups = games
+            .GroupBy(game => game.Queue)
+            .OrderBy(group => group.Key)
+            .Select(group => new OutcomeGroup(
+                group.Key == QueueType.Open ? "Open Queue" : group.Key.ToString(),
+                group.ToList()))
+            .ToList();
+
+        return BuildSeries(groups);
+    }
+
+    public async Task<SeriesDto> ByWeekdayAsync(
+        int seasonId,
+        QueueType? queue,
+        CancellationToken cancellationToken = default)
+    {
+        var games = await GetGamesAsync(seasonId, queue, cancellationToken);
+        var groups = games
+            .GroupBy(game => game.PlayedAt.DayOfWeek)
+            .OrderBy(group => group.Key)
+            .Select(group => new OutcomeGroup(group.Key.ToString(), group.ToList()))
+            .ToList();
+
+        return BuildSeries(groups);
+    }
+
+    public async Task<SeriesDto> ByHourAsync(
+        int seasonId,
+        QueueType? queue,
+        DayOfWeek? dayOfWeek = null,
+        CancellationToken cancellationToken = default)
+    {
+        var games = await GetGamesAsync(seasonId, queue, cancellationToken);
+        var groups = Enumerable.Range(0, 24)
+            .Select(hour => new OutcomeGroup(
+                $"{hour:00}:00",
+                games.Where(game => game.PlayedAt.Hour == hour &&
+                                    (dayOfWeek is null || game.PlayedAt.DayOfWeek == dayOfWeek))
+                    .ToList()))
+            .ToList();
+
+        return BuildSeries(groups);
+    }
+
+    private async Task<List<Game>> GetGamesAsync(
+        int seasonId,
+        QueueType? queue,
+        CancellationToken cancellationToken)
+    {
+        return await repository.ForUser(CurrentUserId, seasonId, queue)
+            .AsSplitQuery()
+            .ToListAsync(cancellationToken);
+    }
+
+    private static SeriesDto BuildSeries(IReadOnlyList<OutcomeGroup> groups)
+    {
+        var rates = groups.Select(group => GetRates(group.Games)).ToList();
+        return new SeriesDto(
+            groups.Select(group => group.Label).ToList(),
             [
-                new DataSet<double>("% Win") { BackgroundColor = [WinColor] },
-                new DataSet<double>("% Draw") { BackgroundColor = [DrawColor] }
-            ]
-        };
-
-        bool GameFilter(Game g)
-        {
-            return g.User == currentUser && g.Season == season;
-        }
-
-        //listing of heroes to show, with ordering
-        var heroList = season.HeroPool
-            .Where(h => h.Games.Any(GameFilter)
-                        && (role == null || h.Role == role)
-            )
-            .OrderByDescending(h =>
-            {
-                var winRate = GetWinRate(h.Games.Where(GameFilter));
-                return winRate.Rate + winRate.DrawRate;
-            });
-
-        if (!heroList.Any())
-            return null;
-
-        data.Labels.AddRange(heroList.Select(h => h.Name).ToList());
-
-        foreach (var winRate in heroList.Select(hero => GetWinRate(hero.Games.Where(GameFilter))))
-        {
-            data.DataSets[0].AddData(winRate.Rate * 100);
-            data.DataSets[1].AddData(winRate.DrawRate * 100);
-        }
-
-        return new ChartJsOptions<double>
-        {
-            Data = data,
-            Type = "bar",
-            Options = new
-            {
-                responsive = true,
-                indexAxis = 'y',
-                scales = new
-                {
-                    x = new
-                    {
-                        min = 0,
-                        max = 100,
-                        stacked = true
-                    },
-                    y = new
-                    {
-                        stacked = true
-                    }
-                },
-                maintainAspectRatio = false,
-                elements = new
-                {
-                    bar = new
-                    {
-                        borderWidth = 0
-                    }
-                }
-            }
-        };
+                new SeriesItemDto("Win rate (%)", rates.Select(rate => rate.Win).ToList()),
+                new SeriesItemDto("Draw rate (%)", rates.Select(rate => rate.Draw).ToList()),
+                new SeriesItemDto("Loss rate (%)", rates.Select(rate => rate.Loss).ToList())
+            ]);
     }
 
-    public async Task<IChartJsOptions?> ByType()
+    private static OutcomeRates GetRates(IReadOnlyCollection<Game> games)
     {
-        var labels = new List<string>();
-
-        List<DataSet<double>> dataSets = new()
+        if (games.Count == 0)
         {
-            new DataSet<double>("% Win").AddBackgroundsColor(WinColor),
-            new DataSet<double>("% Draw").AddBackgroundsColor(DrawColor),
-            new DataSet<double>("% Lose").AddBackgroundsColor(LoseColor)
-        };
-
-        var gameQuery = repository.Find(await UserManager.GetUserAsync(UClaimsPrincipal), true)
-            .BySeason(await seasonBusiness.GetLastSeason());
-
-        var winRates = WrByRole(await gameQuery.ToListAsync());
-
-        if (!winRates.Any())
-            return null;
-
-        foreach (var (type, winRate) in winRates)
-        {
-            dataSets[0].AddData(winRate.Rate * 100);
-            dataSets[1].AddData(winRate.DrawRate * 100);
-            dataSets[2].AddData((1 - winRate.Rate - winRate.DrawRate) * 100);
-
-            labels.Add(type == GameType.OpenQueue ? "Open Queue" : type.ToString());
+            return new OutcomeRates(0, 0, 0);
         }
 
-        ChartJsData<double> data = new()
-        {
-            Labels = labels,
-            DataSets = dataSets
-        };
-
-        return new ChartJsOptions<double>
-        {
-            Data = data,
-            Type = "bar",
-            Options = new
-            {
-                responsive = true,
-                scales = new
-                {
-                    x = new
-                    {
-                        stacked = true
-                    },
-                    y = new
-                    {
-                        min = 0,
-                        max = 100,
-                        stacked = true
-                    }
-                }
-            }
-        };
+        var wins = games.Count(game => game.AllyScore > game.EnemyScore);
+        var draws = games.Count(game => game.AllyScore == game.EnemyScore);
+        var losses = games.Count - wins - draws;
+        return new OutcomeRates(
+            wins * 100d / games.Count,
+            draws * 100d / games.Count,
+            losses * 100d / games.Count);
     }
+
+    private sealed record OutcomeGroup(string Label, IReadOnlyList<Game> Games);
+
+    private sealed record OutcomeRates(double Win, double Draw, double Loss);
 }

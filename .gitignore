@@ -8,3 +8,9 @@ site.css
 site.css.map
 site.js
 site.js.map
+
+# Local secrets and session plans
+/.env
+/.env.*
+!/.env.example
+/.junie/plans/

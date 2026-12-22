@@ -1,19 +1,22 @@
-﻿#nullable enable
-using System.Threading.Tasks;
-using DomainModel;
 using DomainModel.Types;
-using ViewModel.Contract;
+using Dto;
 
 namespace Business.Contracts;
 
 public interface IGameBusiness
 {
-    public Task<IPagination<Game>> GetGames(int page = 1, int? pageSize = 10, GameType? type = null);
-    public Task<Game?> GetPreviousGame(Game game, bool allowPlacement = false);
+    Task<PagedResult<GameDto>> GetGamesAsync(
+        int seasonId,
+        QueueType? queue,
+        int page = 1,
+        int pageSize = 20,
+        CancellationToken cancellationToken = default);
 
-    public Task<Game?> Get(int id);
+    Task<GameDto?> GetAsync(int id, CancellationToken cancellationToken = default);
 
-    public Task Add(Game entity);
+    Task<GameDto> AddAsync(SaveGameRequest request, CancellationToken cancellationToken = default);
 
-    public Task Update(Game entity);
+    Task<GameDto?> UpdateAsync(int id, SaveGameRequest request, CancellationToken cancellationToken = default);
+
+    Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default);
 }

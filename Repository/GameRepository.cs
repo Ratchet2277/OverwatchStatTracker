@@ -1,11 +1,9 @@
-﻿#nullable enable
-using System;
 using System.Linq;
 using System.Threading.Tasks;
 using DAL;
 using DomainModel;
 using DomainModel.Types;
-using Microsoft.VisualBasic.CompilerServices;
+using Microsoft.EntityFrameworkCore;
 using Repository.Contracts;
 
 namespace Repository;
@@ -30,83 +28,45 @@ public class GameRepository(TrackerContext context) : BaseRepository<Game>(conte
     }
 
 
-    public IGameRepository Find(User user, bool withPlacement = false)
+    public IQueryable<Game> ForUser(string userId, int seasonId, QueueType? queue = null)
     {
-        Query = Context.Games.Where(g => g.User == user);
+        IQueryable<Game> query = Context.Games
+            .AsNoTracking()
+            .Where(game => game.UserId == userId && game.SeasonId == seasonId)
+            .Include(game => game.Map)
+            .Include(game => game.Heroes)
+            .Include(game => game.SquadMembers)
+            .AsSplitQuery();
 
-        if (!withPlacement)
-            Query = Query.Where(g => g.IsPlacement);
+        if (queue is not null)
+        {
+            query = query.Where(game => game.Queue == queue);
+        }
 
-        return this;
+        return query;
     }
 
-    public IGameRepository ByHero(Hero hero)
+    public async Task<Game?> GetForUserAsync(int id, string userId, CancellationToken cancellationToken = default)
     {
-        if (Query is null) throw new IncompleteInitialization();
-        Query = Query.Where(g => g.Heroes.Contains(hero));
-        return this;
+        return await Context.Games
+            .Include(game => game.Map)
+            .Include(game => game.Heroes)
+            .Include(game => game.SquadMembers)
+            .SingleOrDefaultAsync(
+                game => game.Id == id && game.UserId == userId,
+                cancellationToken);
     }
 
-    public IGameRepository ByType(GameType gameType)
+    public async Task<bool> DeleteForUserAsync(int id, string userId, CancellationToken cancellationToken = default)
     {
-        if (Query is null) throw new IncompleteInitialization();
-        Query = Query.Where(g => g.Type == gameType);
-        return this;
-    }
+        var game = await GetForUserAsync(id, userId, cancellationToken);
+        if (game is null)
+        {
+            return false;
+        }
 
-    public IGameRepository BySeason(Season season)
-    {
-        if (Query is null) throw new IncompleteInitialization();
-        Query = Query.Where(g => g.Season == season);
-        return this;
-    }
-
-    public IGameRepository Win(bool invert = false)
-    {
-        if (Query is null) throw new IncompleteInitialization();
-        Query = invert
-            ? Query.Where(g => g.AllieScore < g.EnemyScore)
-            : Query.Where(g => g.AllieScore >= g.EnemyScore);
-        return this;
-    }
-
-    public IGameRepository Lose(bool invert = false)
-    {
-        if (Query is null) throw new IncompleteInitialization();
-        Query = invert
-            ? Query.Where(g => g.AllieScore > g.EnemyScore)
-            : Query.Where(g => g.AllieScore <= g.EnemyScore);
-        return this;
-    }
-
-    public IGameRepository Draw(bool invert = false)
-    {
-        if (Query is null) throw new IncompleteInitialization();
-        Query = invert
-            ? Query.Where(g => g.AllieScore != g.EnemyScore)
-            : Query.Where(g => g.AllieScore == g.EnemyScore);
-        return this;
-    }
-
-    public IGameRepository ByDayOfWeek(DayOfWeek dayOfWeek)
-    {
-        if (Query is null) throw new IncompleteInitialization();
-        Query = Query.Where(g => g.DateTime.DayOfWeek == dayOfWeek);
-        return this;
-    }
-
-    public IGameRepository OrderByDate(bool isDescending = true)
-    {
-        if (Query is null) throw new IncompleteInitialization();
-        Query = isDescending
-            ? Query.OrderBy(g => g.DateTime)
-            : Query.OrderByDescending(g => g.DateTime);
-
-        return this;
-    }
-
-    public bool Any()
-    {
-        return Query is not null && Query.Any();
+        Context.Games.Remove(game);
+        await Context.SaveChangesAsync(cancellationToken);
+        return true;
     }
 }
