@@ -1,0 +1,94 @@
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
+
+import '../../../core/api/api_client.dart';
+import '../../../core/storage/token_store.dart';
+import '../domain/auth_models.dart';
+
+class AuthRepository {
+  AuthRepository({required this.apiClient, required this.tokenStore});
+
+  final ApiClient apiClient;
+  final TokenStore tokenStore;
+
+  Future<AuthConfig> getConfig() async {
+    final response = await apiClient.dio.get<Map<String, dynamic>>(
+      'auth/config',
+      options: _publicRequestOptions,
+    );
+    return AuthConfig.fromJson(response.data!);
+  }
+
+  Future<AuthUser> login(String email, String password) async {
+    final tokens = await _requestTokens(
+      'auth/login',
+      {'email': email, 'password': password},
+    );
+    await tokenStore.save(tokens);
+    return getCurrentUser();
+  }
+
+  Future<AuthUser> register(String email, String password, String? displayName) async {
+    final tokens = await _requestTokens(
+      'auth/register',
+      {'email': email, 'password': password, 'displayName': displayName},
+    );
+    await tokenStore.save(tokens);
+    return getCurrentUser();
+  }
+
+  Future<AuthUser> getCurrentUser() async {
+    final response = await apiClient.dio.get<Map<String, dynamic>>('auth/me');
+    return AuthUser.fromJson(response.data!);
+  }
+
+  Future<AuthUser> loginWithOidc() async {
+    final redirectUri = kIsWeb ? Uri.base.resolve('/auth.html').toString() : 'owtracker://auth';
+    final challengeUri = Uri.parse(apiClient.dio.options.baseUrl)
+        .resolve('auth/oidc/challenge')
+        .replace(queryParameters: {'redirectUri': redirectUri});
+    final callback = await FlutterWebAuth2.authenticate(
+      url: challengeUri.toString(),
+      callbackUrlScheme: 'owtracker',
+    );
+    final code = Uri.parse(callback).queryParameters['code'];
+    if (code == null || code.isEmpty) {
+      throw const FormatException('The OIDC callback did not contain an authorization code.');
+    }
+
+    final tokens = await _requestTokens('auth/exchange', {'code': code});
+    await tokenStore.save(tokens);
+    return getCurrentUser();
+  }
+
+  Future<void> logout() async {
+    final refreshToken = await tokenStore.readRefreshToken();
+    try {
+      if (refreshToken != null) {
+        await apiClient.dio.post<void>(
+          'auth/logout',
+          data: {'refreshToken': refreshToken},
+          options: _publicRequestOptions,
+        );
+      }
+    } on DioException {
+      // Local logout still clears the client credentials if the server is unreachable.
+    } finally {
+      await tokenStore.clear();
+    }
+  }
+
+  Future<TokenPair> _requestTokens(String path, Map<String, Object?> data) async {
+    final response = await apiClient.dio.post<Map<String, dynamic>>(
+      path,
+      data: data,
+      options: _publicRequestOptions,
+    );
+    return TokenPair.fromJson(response.data!);
+  }
+
+  static final _publicRequestOptions = Options(
+    extra: const {'skipAuth': true, 'skipAuthRefresh': true},
+  );
+}

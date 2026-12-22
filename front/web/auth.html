@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Authentication complete</title>
+  </head>
+  <body>
+    <p>Authentication is complete. You can close this window.</p>
+    <script>
+      if (window.opener) {
+        window.opener.postMessage(
+          { 'flutter-web-auth-2': window.location.href },
+          window.location.origin,
+        );
+      } else {
+        localStorage.setItem('flutter-web-auth-2', window.location.href);
+      }
+      window.close();
+    </script>
+  </body>
+</html>
