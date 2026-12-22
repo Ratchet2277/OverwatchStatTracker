@@ -1,34 +1,54 @@
 # OverwatchStatTracker
-## Basic presentation
-Tracker for Overwatch ranked activity.
 
-Due to lack of API from Blizzard, all games data have to be entered manually by the user for corect tracking
+Suivi personnel des parties classées Overwatch, avec un backend .NET 10, une API REST, une interface Flutter Web et PostgreSQL. Les parties sont saisies manuellement ; le mode sélectionné détermine les saisons, files, cartes, héros et statistiques disponibles.
 
-At the moment, this system can track win rate depending on the role (DPS/Tank/Support of Open Queue), the heroes played. Also show average SR win and lose after a game.
+## Démarrage avec Docker
 
-More stats will be added during the development.
+1. Copier `.env.example` vers `.env`.
+2. Remplacer les mots de passe et `Auth__Jwt__SigningKey` par des valeurs uniques. La clé JWT doit contenir au moins 32 octets UTF-8.
+3. Vérifier `Auth__Admin__Email` et `Auth__Admin__Password` pour créer le compte Admin local au premier démarrage, ou configurer OIDC.
+4. Lancer la pile :
 
-## Usage
+```sh
+docker compose up --build
+```
 
-There is currently no easy use options. If you want this project to run on your setup, you have to clone the depot and build it from your IDE
+L’application Web est servie sur `http://localhost:8080` par défaut. PostgreSQL est créé, migré et seedé par l’API ; le seed ajoute les données manquantes sans écraser les modifications existantes. Les données PostgreSQL sont conservées dans le volume `postgres_data`.
 
-## Requirement for dev
+## Développement
 
-* .Net 6.0 at least (pre-installed by Visual Studio)
-* An MSSQL Server with a (LocalDB) Instance (usually pre-installed by Visual Studio)
-* Node JS for installing external JS/CSS Library
-* TypeScript Compiler (tsconfig.json include in wwwroot)
-* SCSS Compiler (you can use Nodejs 'sass' package)
-**Optional**
-* dotnet-ef tool can be useful for migration, can be installed by the command `dotnet tool install --global dotnet-ef`
+### Backend .NET
 
-## How to build locally
+La solution se trouve dans `OverwatchStatTracker.slnx` et utilise .NET 10. Les migrations sont dans `DAL/Migrations`; la factory design-time lit `ConnectionStrings__TrackerDB`.
 
-1. Clone depot on your usual project location
-2. Run `npm install` in the OverwatchTracker(web app)/wwwroot directory
-  * `cd your/project/location/directory/OverwatchTracker/wwwroot`
-  * `npm install`
-3. Initialize TypeScript and SCSS Compiler (I recommend to set up a Watcher for long term dev on it)
-4. Run the command `dotnet ef database update` to create database (you can skip this one if you create a `TrackerDB` base on your (LocalDB) Instance, next step should create structure too 
-5. Run the Initializer console command (through Visual Studio/IDE Run option) (not required for migration, but at least for the 1st run since it create base datas un DB)
-6. Once the console app finish, just run the ISS Express:Overwatch Tracker in you're IDE, then the app should run fine and you can start to create an acount and input your data
+```sh
+dotnet tool restore
+dotnet build OverwatchStatTracker.slnx
+dotnet test OverwatchStatTracker.slnx
+```
+
+Les tests d’intégration PostgreSQL utilisent Testcontainers et requièrent un daemon Docker disponible. Pour lancer une migration en local, définir `ConnectionStrings__TrackerDB`, puis exécuter `dotnet tool run dotnet-ef -- migrations list --project DAL/DAL.csproj`.
+
+### Flutter Web
+
+Le projet Flutter se trouve dans `front/`. Il utilise `web/config.json` à l’exécution pour l’URL API ; le conteneur nginx le génère depuis `API_BASE_URL`.
+
+```sh
+cd front
+flutter pub get
+flutter analyze
+flutter test
+flutter run -d chrome
+```
+
+Pour un développement local où l’API n’est pas proxifiée par nginx, définir `API_BASE_URL` au build ou au lancement de l’application.
+
+## Fonctionnalités
+
+- Modes 5v5, 6v6 Open Queue et Stadium ; saisons par mode, regroupées par `SeasonGroup`.
+- Rang enregistré par palier, division et progression, avec un score dérivé pour les graphiques.
+- Historique paginé et statistiques par héros, file, jour, heure et évolution du rang.
+- Authentification locale JWT et OIDC côté serveur, activables par variables d’environnement.
+- CRUD admin du catalogue, création rapide de groupes de saison et édition des pools.
+
+Voir `docs/architecture.md`, `docs/configuration.md`, `docs/deployment.md` et `docs/admin.md` pour les détails. L’import de parties par captures d’écran reste hors périmètre actuel ; il est décrit dans la section « Évolutions futures » du plan de migration.

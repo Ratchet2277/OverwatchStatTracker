@@ -1,0 +1,12 @@
+.git
+.junie
+.idea
+**/bin
+**/obj
+tests
+front/.dart_tool
+front/build
+front/coverage
+front/.flutter-plugins
+front/.flutter-plugins-dependencies
+front/.packages

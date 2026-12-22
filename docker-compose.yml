@@ -1,0 +1,74 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  api:
+    build:
+      context: .
+      dockerfile: OverwatchTracker.Api/Dockerfile
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT}
+      ConnectionStrings__TrackerDB: "${ConnectionStrings__TrackerDB}"
+      Database__AutoMigrate: ${Database__AutoMigrate}
+      Database__Seed: ${Database__Seed}
+      Auth__Jwt__SigningKey: ${Auth__Jwt__SigningKey}
+      Auth__Jwt__Issuer: ${Auth__Jwt__Issuer}
+      Auth__Jwt__AccessTokenMinutes: ${Auth__Jwt__AccessTokenMinutes}
+      Auth__Jwt__RefreshTokenDays: ${Auth__Jwt__RefreshTokenDays}
+      Auth__Local__Enabled: ${Auth__Local__Enabled}
+      Auth__Local__AllowRegistration: ${Auth__Local__AllowRegistration}
+      Auth__Admin__Email: ${Auth__Admin__Email}
+      Auth__Admin__Password: ${Auth__Admin__Password}
+      Auth__Oidc__Enabled: ${Auth__Oidc__Enabled}
+      Auth__Oidc__Authority: ${Auth__Oidc__Authority}
+      Auth__Oidc__ClientId: ${Auth__Oidc__ClientId}
+      Auth__Oidc__ClientSecret: ${Auth__Oidc__ClientSecret}
+      Auth__Oidc__Scopes: ${Auth__Oidc__Scopes}
+      Auth__Oidc__GroupsClaim: ${Auth__Oidc__GroupsClaim}
+      Auth__Oidc__AdminGroup: ${Auth__Oidc__AdminGroup}
+      Auth__Oidc__DisplayName: ${Auth__Oidc__DisplayName}
+      Auth__AllowedRedirectUris: ${Auth__AllowedRedirectUris}
+      App__PublicUrl: ${App__PublicUrl}
+      DataProtection__KeyRingPath: /home/app/.aspnet/DataProtection-Keys
+    volumes:
+      - data_protection_keys:/home/app/.aspnet/DataProtection-Keys
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  front:
+    build:
+      context: ./front
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      API_BASE_URL: ${API_BASE_URL}
+    ports:
+      - "${FRONT_PORT}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  data_protection_keys:
