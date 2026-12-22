@@ -38,7 +38,7 @@ mapping = {
     "APP_PUBLIC_URL": "App__PublicUrl",
 }
 
-values = {}
+env_keys = set()
 for line_number, line in enumerate(env_path.read_text().splitlines(), start=1):
     line = line.strip()
     if not line or line.startswith("#"):
@@ -48,12 +48,12 @@ for line_number, line in enumerate(env_path.read_text().splitlines(), start=1):
         raise SystemExit(f"{env_path}:{line_number}: expected KEY=value")
     if not re.fullmatch(r"[A-Z][A-Z0-9_]*", key):
         raise SystemExit(f"{env_path}:{line_number}: {key!r} is not UPPER_SNAKE_CASE")
-    if key in values:
+    if key in env_keys:
         raise SystemExit(f"{env_path}:{line_number}: duplicate key {key}")
-    values[key] = value
+    env_keys.add(key)
 
-if set(mapping) - set(values):
-    raise SystemExit(f"Missing .env.example keys: {', '.join(sorted(set(mapping) - set(values)))}")
+if set(mapping) - env_keys:
+    raise SystemExit(f"Missing .env.example keys: {', '.join(sorted(set(mapping) - env_keys))}")
 
 referenced = set()
 for compose_file in compose_files:
@@ -64,12 +64,30 @@ for compose_file in compose_files:
             raise SystemExit(f"{compose_file.name}: {key!r} is not UPPER_SNAKE_CASE")
         referenced.add(key)
         has_default = ":-" in match.group(0)
-        if not has_default and key not in values:
+        if not has_default and key not in env_keys:
             raise SystemExit(f"{compose_file.name}: {key} has no .env.example value or Compose default")
 
-unused = set(values) - referenced
+unused = env_keys - referenced
 if unused:
     raise SystemExit(f".env.example keys are not used by Compose: {', '.join(sorted(unused))}")
+
+def compose_environment():
+    command = ["docker", "compose", "--env-file", str(env_path), "-f", str(compose_files[0]), "config", "--environment"]
+    compose_env = os.environ.copy()
+    for key in env_keys:
+        compose_env.pop(key, None)
+    result = subprocess.run(command, cwd=root, env=compose_env, check=True, capture_output=True, text=True)
+    resolved = {}
+    for line in result.stdout.splitlines():
+        key, separator, value = line.partition("=")
+        if separator:
+            resolved[key] = value
+    missing = env_keys - set(resolved)
+    if missing:
+        raise SystemExit(f"Compose could not resolve .env.example keys: {', '.join(sorted(missing))}")
+    return {key: resolved[key] for key in env_keys}
+
+values = compose_environment()
 
 compose_env = os.environ.copy()
 for key in values:
