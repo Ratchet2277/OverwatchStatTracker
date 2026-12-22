@@ -14,7 +14,7 @@ class TokenStore {
 
   Future<String?> readRefreshToken() => _storage.read(key: _refreshTokenKey);
 
-  Future<void> save(TokenPair tokens) async {
+  Future<void> save(TokenPairDto tokens) async {
     await _storage.write(key: _accessTokenKey, value: tokens.accessToken);
     await _storage.write(key: _refreshTokenKey, value: tokens.refreshToken);
   }

@@ -1,4 +1,5 @@
 using DomainModel;
+using DomainModel.Types;
 using Dto;
 
 namespace Business;
@@ -11,7 +12,7 @@ internal static class DtoMapper
         mode.Name,
         mode.TeamSize,
         mode.RankSystem,
-        mode.AllowedQueues,
+        mode.AllowedQueues.ToQueueTypes(),
         mode.DisplayOrder,
         mode.IsActive);
 

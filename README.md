@@ -29,6 +29,27 @@ dotnet test OverwatchStatTracker.slnx
 
 Les tests d’intégration PostgreSQL utilisent Testcontainers et requièrent un daemon Docker disponible. Pour lancer une migration en local, définir `ConnectionStrings__TrackerDB`, puis exécuter `dotnet tool run dotnet-ef -- migrations list --project DAL/DAL.csproj`.
 
+En environnement `Development`, la commande CLI ajoute des parties au compte indiqué ; elle ne migre pas et ne seede pas la base. Il faut configurer `ConnectionStrings__TrackerDB` et sélectionner une saison existante :
+
+```sh
+ASPNETCORE_ENVIRONMENT=Development dotnet run --project OverwatchTracker.Api -- generate-test-games --email admin@example.test --season-id 1 --count 30 --seed 1234
+```
+
+`--count` est compris entre 1 et 500 (20 par défaut) et `--seed` rend les valeurs pseudo-aléatoires reproductibles. Dans le panel admin, l’onglet « Test data » n’apparaît que lorsque l’API confirme qu’elle tourne en `Development` ; les parties sont enregistrées durablement pour le compte admin connecté et affectent ses statistiques.
+
+#### Rider : lancer et déboguer l’application
+
+Rider importe le profil `OverwatchTracker.Api` de `OverwatchTracker.Api/Properties/launchSettings.json`. Il lance l’API sur `http://localhost:5000`, active Swagger pour ce profil et ouvre `http://localhost:5000/api/swagger/index.html`. Le fichier partagé `.run/Flutter Web (local API).run.xml` lance Flutter Web sur le port `5001` et le relie à cette API. Il faut démarrer les deux configurations pour utiliser le front en mode debug.
+
+Prérequis : Rider avec les plugins .NET et Flutter, le SDK Flutter et PostgreSQL 17 disponible localement. Pour démarrer PostgreSQL avec le dépôt, copier `.env.example` vers `.env`, puis lancer `docker compose up -d postgres`. Les secrets utilisés par le profil API restent dans User Secrets et ne sont pas enregistrés dans les profils partagés :
+
+```sh
+dotnet user-secrets set --project OverwatchTracker.Api/OverwatchTracker.Api.csproj "ConnectionStrings:TrackerDB" "Host=localhost;Port=5432;Database=overwatch_tracker;Username=overwatch_tracker;Password=replace-this-database-password;GSS Encryption Mode=Disable"
+dotnet user-secrets set --project OverwatchTracker.Api/OverwatchTracker.Api.csproj "Auth:Jwt:SigningKey" "local-development-signing-key-change-this-before-use-123456"
+```
+
+Le profil API autorise CORS uniquement depuis les origines Flutter locales `http://localhost:5001` et `http://127.0.0.1:5001`. Pour les autres profils, configurer `Cors__AllowedOrigins` explicitement. Dans Docker, le front nginx et l’API partagent la même origine et CORS reste désactivé par défaut.
+
 ### Flutter Web
 
 Le projet Flutter se trouve dans `front/`. Il utilise `web/config.json` à l’exécution pour l’URL API ; le conteneur nginx le génère depuis `API_BASE_URL`.
@@ -41,7 +62,13 @@ flutter test
 flutter run -d chrome
 ```
 
-Pour un développement local où l’API n’est pas proxifiée par nginx, définir `API_BASE_URL` au build ou au lancement de l’application.
+Pour un développement local où l’API n’est pas proxifiée par nginx, définir `API_BASE_URL` avec `--dart-define=API_BASE_URL=...` au lancement ou au build Flutter.
+
+### Contrats OpenAPI et génération Flutter
+
+Le backend définit les contrats OpenAPI ; les modèles et sérialiseurs Dart générés se trouvent dans `front/lib/api/generated/` et ne doivent pas être édités manuellement. Pour lancer la génération une fois, démarre une API avec `OpenApi__Enabled=true`, puis exécute `OPENAPI_URL=http://localhost:8080/api/openapi/v1.json bash scripts/generate-api-client.sh`.
+
+Pour un développement API conteneurisé avec régénération automatique, copie `.env.example` vers `.env`, puis lance `docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build`. Cette configuration utilise un volume PostgreSQL distinct, le watcher OpenAPI et une API accessible sur `http://localhost:8080`; elle ne démarre pas le front nginx de production. Les workflows GitHub Actions régénèrent le contrat et échouent si les modèles versionnés sont obsolètes. Voir `docs/api-contracts.md`.
 
 ## Fonctionnalités
 

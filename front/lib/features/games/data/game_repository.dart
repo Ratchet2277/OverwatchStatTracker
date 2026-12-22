@@ -6,7 +6,7 @@ class GameRepository {
 
   final ApiClient _apiClient;
 
-  Future<PagedResult<GameDto>> getGames({
+  Future<PagedResultOfGameDto> getGames({
     required int seasonId,
     QueueType? queue,
     int page = 1,
@@ -16,15 +16,12 @@ class GameRepository {
       'games',
       queryParameters: {
         'seasonId': seasonId,
-        if (queue != null) 'queue': _queueName(queue),
+        if (queue != null) 'queue': queue.value,
         'page': page,
         'pageSize': pageSize,
       },
     );
-    return PagedResult<GameDto>.fromJson(
-      response.data!,
-      GameDto.fromJson,
-    );
+    return PagedResultOfGameDto.fromJson(response.data!);
   }
 
   Future<GameDto> save(SaveGameRequest request, {int? id}) async {
@@ -46,10 +43,4 @@ class GameRepository {
     return response.data!.cast<String>();
   }
 
-  String _queueName(QueueType queue) => switch (queue) {
-        QueueType.tank => 'Tank',
-        QueueType.damage => 'Damage',
-        QueueType.support => 'Support',
-        QueueType.open => 'Open',
-      };
 }

@@ -8,7 +8,7 @@ public sealed record GameModeDto(
     string Name,
     int TeamSize,
     RankSystem RankSystem,
-    QueueFlags AllowedQueues,
+    IReadOnlyList<QueueType> AllowedQueues,
     int DisplayOrder,
     bool IsActive);
 

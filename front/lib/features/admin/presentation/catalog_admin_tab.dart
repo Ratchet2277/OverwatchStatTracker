@@ -155,12 +155,12 @@ class GameModeCatalogTab extends ConsumerWidget {
         ),
       );
 
-  Future<void> _editMode(BuildContext context, WidgetRef ref, [GameMode? mode]) async {
+  Future<void> _editMode(BuildContext context, WidgetRef ref, [GameModeDto? mode]) async {
     final saved = await showDialog<bool>(context: context, builder: (_) => GameModeEditorDialog(mode: mode));
     if (saved == true) ref.invalidate(adminModesProvider);
   }
 
-  Future<void> _deleteMode(BuildContext context, WidgetRef ref, GameMode mode) async {
+  Future<void> _deleteMode(BuildContext context, WidgetRef ref, GameModeDto mode) async {
     if (!await _confirmDelete(context, mode.name)) return;
     try {
       await ref.read(adminRepositoryProvider).deleteMode(mode.id);
@@ -187,7 +187,7 @@ class _HeroEditorDialogState extends ConsumerState<HeroEditorDialog> {
   late final _name = TextEditingController(text: widget.hero?.name ?? '');
   late final _subRole = TextEditingController(text: widget.hero?.subRole ?? '');
   late final _imageUrl = TextEditingController(text: widget.hero?.imageUrl ?? '');
-  late HeroRole _role = widget.hero?.role ?? HeroRole.damage;
+  late Role _role = widget.hero?.role ?? Role.damage;
   late final Set<int> _selectedSeasons = widget.hero == null ? widget.currentSeasons.map((season) => season.id).toSet() : {};
   bool _saving = false;
   String? _error;
@@ -214,11 +214,14 @@ class _HeroEditorDialogState extends ConsumerState<HeroEditorDialog> {
                 children: [
                   _requiredField(_slug, 'Slug'),
                   _requiredField(_name, 'Name'),
-                  DropdownButtonFormField<HeroRole>(
+                  DropdownButtonFormField<Role>(
                     initialValue: _role,
                     decoration: const InputDecoration(labelText: 'Role'),
-                    items: HeroRole.values.map((role) => DropdownMenuItem(value: role, child: Text(_roleLabel(role)))).toList(),
-                    onChanged: (role) => setState(() => _role = role ?? HeroRole.damage),
+                    items: Role.values
+                        .where((role) => role != Role.unknownDefaultOpenApi)
+                        .map((role) => DropdownMenuItem(value: role, child: Text(_roleLabel(role))))
+                        .toList(),
+                    onChanged: (role) => setState(() => _role = role ?? Role.damage),
                   ),
                   TextField(controller: _subRole, decoration: const InputDecoration(labelText: 'Sub-role')),
                   TextField(controller: _imageUrl, decoration: const InputDecoration(labelText: 'Image URL or asset path')),
@@ -310,7 +313,10 @@ class _MapEditorDialogState extends ConsumerState<MapEditorDialog> {
                   DropdownButtonFormField<MapType>(
                     initialValue: _type,
                     decoration: const InputDecoration(labelText: 'Map type'),
-                    items: MapType.values.map((type) => DropdownMenuItem(value: type, child: Text(_mapTypeLabel(type)))).toList(),
+                    items: MapType.values
+                        .where((type) => type != MapType.unknownDefaultOpenApi)
+                        .map((type) => DropdownMenuItem(value: type, child: Text(_mapTypeLabel(type))))
+                        .toList(),
                     onChanged: (type) => setState(() => _type = type ?? MapType.control),
                   ),
                   TextField(controller: _imageUrl, decoration: const InputDecoration(labelText: 'Image URL or asset path')),
@@ -360,7 +366,7 @@ class _MapEditorDialogState extends ConsumerState<MapEditorDialog> {
 class GameModeEditorDialog extends ConsumerStatefulWidget {
   const GameModeEditorDialog({this.mode, super.key});
 
-  final GameMode? mode;
+  final GameModeDto? mode;
 
   @override
   ConsumerState<GameModeEditorDialog> createState() => _GameModeEditorDialogState();
@@ -419,12 +425,13 @@ class _GameModeEditorDialogState extends ConsumerState<GameModeEditorDialog> {
                     initialValue: _rankSystem,
                     decoration: const InputDecoration(labelText: 'Rank system'),
                     items: RankSystem.values
+                        .where((system) => system != RankSystem.unknownDefaultOpenApi)
                         .map((system) => DropdownMenuItem(value: system, child: Text(system.name)))
                         .toList(),
                     onChanged: (value) => setState(() => _rankSystem = value ?? RankSystem.standard),
                   ),
                   const Align(alignment: Alignment.centerLeft, child: Padding(padding: EdgeInsets.only(top: 12), child: Text('Allowed queues'))),
-                  for (final queue in QueueType.values)
+                  for (final queue in QueueType.values.where((queue) => queue != QueueType.unknownDefaultOpenApi))
                     CheckboxListTile(
                       contentPadding: EdgeInsets.zero,
                       title: Text(_queueLabel(queue)),
@@ -465,13 +472,13 @@ class _GameModeEditorDialogState extends ConsumerState<GameModeEditorDialog> {
     try {
       await ref.read(adminRepositoryProvider).saveMode(
             id: widget.mode?.id,
-            mode: GameMode(
+            mode: GameModeDto(
               id: widget.mode?.id ?? 0,
               slug: _slug.text.trim(),
               name: _name.text.trim(),
               teamSize: int.parse(_teamSize.text),
               rankSystem: _rankSystem,
-              allowedQueues: _allowedQueues,
+              allowedQueues: _allowedQueues.toList(),
               displayOrder: int.parse(_displayOrder.text),
               isActive: _isActive,
             ),
@@ -558,10 +565,11 @@ String _errorText(DioException error) {
   return error.message ?? 'The request could not be completed.';
 }
 
-String _roleLabel(HeroRole role) => switch (role) {
-      HeroRole.tank => 'Tank',
-      HeroRole.damage => 'Damage',
-      HeroRole.support => 'Support',
+String _roleLabel(Role role) => switch (role) {
+      Role.tank => 'Tank',
+      Role.damage => 'Damage',
+      Role.support => 'Support',
+      Role.unknownDefaultOpenApi => 'Unknown',
     };
 
 String _queueLabel(QueueType queue) => switch (queue) {
@@ -569,6 +577,7 @@ String _queueLabel(QueueType queue) => switch (queue) {
       QueueType.damage => 'Damage',
       QueueType.support => 'Support',
       QueueType.open => 'Open',
+      QueueType.unknownDefaultOpenApi => 'Unknown',
     };
 
 String _mapTypeLabel(MapType type) => switch (type) {
@@ -579,6 +588,7 @@ String _mapTypeLabel(MapType type) => switch (type) {
       MapType.flashpoint => 'Flashpoint',
       MapType.clash => 'Clash',
       MapType.payloadRace => 'Payload Race',
+      MapType.unknownDefaultOpenApi => 'Unknown',
     };
 
 Future<bool> _confirmDelete(BuildContext context, String name) async =>

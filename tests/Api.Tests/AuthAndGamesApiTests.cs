@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using DomainModel.Types;
 using Dto;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Testcontainers.PostgreSql;
 using Xunit;
@@ -296,6 +297,202 @@ public sealed class AuthAndGamesApiTests : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task OpenApiDocumentation_IsConditionalAndDescribesBearerProtectedOperations()
+    {
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync("/api/openapi/v1.json")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync("/api/swagger/index.html")).StatusCode);
+
+        var (factory, client) = await CreateApiHostAsync(localEnabled: true, openApiEnabled: true);
+        try
+        {
+            var documentResponse = await client.GetAsync("/api/openapi/v1.json");
+            Assert.Equal(HttpStatusCode.OK, documentResponse.StatusCode);
+            using var document = JsonDocument.Parse(await documentResponse.Content.ReadAsStringAsync());
+            Assert.StartsWith("3.0.", document.RootElement.GetProperty("openapi").GetString());
+
+            var bearerScheme = document.RootElement
+                .GetProperty("components")
+                .GetProperty("securitySchemes")
+                .GetProperty("Bearer");
+            Assert.Equal("http", bearerScheme.GetProperty("type").GetString());
+            Assert.Equal("bearer", bearerScheme.GetProperty("scheme").GetString());
+            Assert.Equal("JWT", bearerScheme.GetProperty("bearerFormat").GetString());
+
+            var paths = document.RootElement.GetProperty("paths");
+            var securedOperation = paths.GetProperty("/api/games").GetProperty("get");
+            Assert.Equal("Bearer", securedOperation.GetProperty("security")[0].EnumerateObject().Single().Name);
+            Assert.True(paths.GetProperty("/api/games").GetProperty("post")
+                .GetProperty("responses").TryGetProperty("201", out _));
+            foreach (var route in new[]
+                     {
+                         "/api/admin/heroes",
+                         "/api/admin/maps",
+                         "/api/admin/modes",
+                         "/api/admin/season-groups"
+                     })
+            {
+                Assert.True(paths.GetProperty(route).GetProperty("post")
+                    .GetProperty("responses").TryGetProperty("201", out _));
+            }
+            Assert.False(paths.TryGetProperty("/api/admin/development/test-games", out _));
+
+            var anonymousOperation = paths.GetProperty("/api/auth/config").GetProperty("get");
+            Assert.False(anonymousOperation.TryGetProperty("security", out _));
+
+            var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
+            var allowedQueues = schemas.GetProperty("GameModeDto").GetProperty("properties").GetProperty("allowedQueues");
+            Assert.Equal("array", allowedQueues.GetProperty("type").GetString());
+            Assert.Equal(
+                "#/components/schemas/QueueType",
+                allowedQueues.GetProperty("items").GetProperty("$ref").GetString());
+            Assert.Equal("integer", schemas.GetProperty("GameModeDto").GetProperty("properties").GetProperty("id").GetProperty("type").GetString());
+            Assert.Equal("string", schemas.GetProperty("QueueType").GetProperty("type").GetString());
+            Assert.Equal(
+                new[] { "Tank", "Damage", "Support", "Open" },
+                schemas.GetProperty("QueueType").GetProperty("enum").EnumerateArray().Select(value => value.GetString()));
+            Assert.True(IsNullable(schemas.GetProperty("MapDto").GetProperty("properties").GetProperty("imageUrl")));
+            Assert.True(IsNullable(schemas.GetProperty("SeasonSummaryDto").GetProperty("properties").GetProperty("endDate")));
+            var averageWin = schemas.GetProperty("AverageProgressDto").GetProperty("properties").GetProperty("averageWin");
+            Assert.Equal("number", averageWin.GetProperty("type").GetString());
+            Assert.True(IsNullable(averageWin));
+            Assert.Equal(
+                "number",
+                schemas.GetProperty("SeriesItemDto").GetProperty("properties").GetProperty("values")
+                    .GetProperty("items").GetProperty("type").GetString());
+
+            var tokens = await RegisterAsync(client, "openapi@example.test");
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokens.AccessToken);
+            var modesResponse = await client.GetAsync("/api/modes");
+            using var modes = JsonDocument.Parse(await modesResponse.Content.ReadAsStringAsync());
+            Assert.Equal(HttpStatusCode.OK, modesResponse.StatusCode);
+            Assert.Equal(JsonValueKind.Array, modes.RootElement[0].GetProperty("allowedQueues").ValueKind);
+
+            var swaggerResponse = await client.GetAsync("/api/swagger/index.html");
+            Assert.Equal(HttpStatusCode.OK, swaggerResponse.StatusCode);
+            Assert.Contains("Swagger UI", await swaggerResponse.Content.ReadAsStringAsync());
+        }
+        finally
+        {
+            client.Dispose();
+            await factory.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task ConfiguredCorsOrigins_AreAllowed()
+    {
+        const string allowedOrigin = "http://localhost:5001";
+        var (factory, client) = await CreateApiHostAsync(
+            localEnabled: true,
+            corsAllowedOrigins: allowedOrigin);
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Options, "/api/auth/config");
+            request.Headers.Add("Origin", allowedOrigin);
+            request.Headers.Add("Access-Control-Request-Method", "GET");
+
+            var response = await client.SendAsync(request);
+
+            Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+            Assert.Equal(allowedOrigin, Assert.Single(response.Headers.GetValues("Access-Control-Allow-Origin")));
+        }
+        finally
+        {
+            client.Dispose();
+            await factory.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task TestGameGeneration_IsAdminOnlyUsesSeasonPoolsAndIsUnavailableOutsideDevelopment()
+    {
+        using var playerClient = _factory.CreateClient();
+        var playerTokens = await RegisterAsync(playerClient, "test-game-player@example.test");
+        playerClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", playerTokens.AccessToken);
+        Assert.Equal(HttpStatusCode.Forbidden, (await playerClient.GetAsync("/api/admin/development/test-games")).StatusCode);
+
+        using var adminClient = _factory.CreateClient();
+        var adminLogin = await adminClient.PostAsJsonAsync(
+            "/api/auth/login",
+            new LoginRequest("admin@example.test", "StrongPassword123!"));
+        Assert.Equal(HttpStatusCode.OK, adminLogin.StatusCode);
+        var adminTokens = await adminLogin.Content.ReadFromJsonAsync<TokenPairDto>(JsonOptions);
+        Assert.NotNull(adminTokens);
+        adminClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminTokens.AccessToken);
+        Assert.Equal(HttpStatusCode.NoContent, (await adminClient.GetAsync("/api/admin/development/test-games")).StatusCode);
+
+        var modes = await adminClient.GetFromJsonAsync<List<GameModeDto>>("/api/modes", JsonOptions);
+        Assert.NotNull(modes);
+        var stadiumMode = modes.Single(mode => mode.Slug == "stadium");
+        var season = await GetCurrentSeasonAsync(adminClient, stadiumMode.Id);
+        const int gameCount = 4;
+        var createResponse = await adminClient.PostAsync(
+            $"/api/admin/development/test-games?seasonId={season.Id}&count={gameCount}&seed=17",
+            content: null);
+        var createResponseBody = await createResponse.Content.ReadAsStringAsync();
+        Assert.True(
+            createResponse.StatusCode == HttpStatusCode.Created,
+            $"Expected Created, got {createResponse.StatusCode}: {createResponseBody}");
+
+        var gamePage = await adminClient.GetFromJsonAsync<PagedResult<GameDto>>(
+            $"/api/games?seasonId={season.Id}&page=1&pageSize={gameCount}",
+            JsonOptions);
+        Assert.NotNull(gamePage);
+        Assert.Equal(gameCount, gamePage.TotalCount);
+        Assert.All(gamePage.Items, game =>
+        {
+            Assert.Contains(season.MapPool, map => map.Id == game.Map.Id);
+            Assert.NotEmpty(game.Heroes);
+            Assert.All(game.Heroes, hero => Assert.Contains(season.HeroPool, item => item.Id == hero.Id));
+            Assert.Contains(game.Queue, stadiumMode.AllowedQueues);
+            Assert.InRange(game.Rank.Tier, 0, 6);
+            Assert.InRange(game.Rank.Division, 1, 5);
+            Assert.InRange(game.Rank.Progress, 0, 100);
+            Assert.NotEqual(game.AllyScore, game.EnemyScore);
+            Assert.True(game.PlayedAt <= DateTimeOffset.UtcNow);
+        });
+
+        var invalidCount = await adminClient.PostAsync(
+            $"/api/admin/development/test-games?seasonId={season.Id}&count=501",
+            content: null);
+        Assert.Equal(HttpStatusCode.BadRequest, invalidCount.StatusCode);
+        gamePage = await adminClient.GetFromJsonAsync<PagedResult<GameDto>>(
+            $"/api/games?seasonId={season.Id}&page=1&pageSize={gameCount}",
+            JsonOptions);
+        Assert.NotNull(gamePage);
+        Assert.Equal(gameCount, gamePage.TotalCount);
+
+        var (productionFactory, productionClient) = await CreateApiHostAsync(
+            localEnabled: true,
+            hostingEnvironment: "Production");
+        try
+        {
+            var productionLogin = await productionClient.PostAsJsonAsync(
+                "/api/auth/login",
+                new LoginRequest("admin@example.test", "StrongPassword123!"));
+            Assert.Equal(HttpStatusCode.OK, productionLogin.StatusCode);
+            var productionTokens = await productionLogin.Content.ReadFromJsonAsync<TokenPairDto>(JsonOptions);
+            Assert.NotNull(productionTokens);
+            productionClient.DefaultRequestHeaders.Authorization =
+                new AuthenticationHeaderValue("Bearer", productionTokens.AccessToken);
+
+            Assert.Equal(
+                HttpStatusCode.NotFound,
+                (await productionClient.GetAsync("/api/admin/development/test-games")).StatusCode);
+            Assert.Equal(
+                HttpStatusCode.NotFound,
+                (await productionClient.PostAsync(
+                    $"/api/admin/development/test-games?seasonId={season.Id}&count=1",
+                    content: null)).StatusCode);
+        }
+        finally
+        {
+            productionClient.Dispose();
+            await productionFactory.DisposeAsync();
+        }
+    }
+
     public async Task InitializeAsync()
     {
         await _postgres.StartAsync();
@@ -320,13 +517,18 @@ public sealed class AuthAndGamesApiTests : IAsyncLifetime
     }
 
     private async Task<(WebApplicationFactory<Program> Factory, HttpClient Client)> CreateApiHostAsync(
-        bool localEnabled)
+        bool localEnabled,
+        bool openApiEnabled = false,
+        string? corsAllowedOrigins = null,
+        string hostingEnvironment = "Development")
     {
         var environment = new Dictionary<string, string>
         {
             ["ConnectionStrings__TrackerDB"] = _postgres.GetConnectionString(),
             ["Database__AutoMigrate"] = "true",
             ["Database__Seed"] = "true",
+            ["OpenApi__Enabled"] = openApiEnabled.ToString(),
+            ["Cors__AllowedOrigins"] = corsAllowedOrigins ?? string.Empty,
             ["Auth__Local__Enabled"] = localEnabled.ToString(),
             ["Auth__Local__AllowRegistration"] = "true",
             ["Auth__Admin__Email"] = "admin@example.test",
@@ -346,7 +548,8 @@ public sealed class AuthAndGamesApiTests : IAsyncLifetime
             Environment.SetEnvironmentVariable(key, value);
         }
 
-        var factory = new WebApplicationFactory<Program>();
+        var factory = new WebApplicationFactory<Program>()
+            .WithWebHostBuilder(builder => builder.UseEnvironment(hostingEnvironment));
         try
         {
             return (factory, factory.CreateClient());
@@ -371,4 +574,11 @@ public sealed class AuthAndGamesApiTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<SeasonDto>(JsonOptions))!;
     }
+
+    private static bool IsNullable(JsonElement schema) =>
+        schema.TryGetProperty("nullable", out var nullable) && nullable.GetBoolean()
+        || schema.TryGetProperty("type", out var type)
+        && (type.ValueKind == JsonValueKind.Array
+            ? type.EnumerateArray().Any(item => item.GetString() == "null")
+            : type.GetString() == "null");
 }

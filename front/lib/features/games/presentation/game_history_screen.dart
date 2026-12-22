@@ -121,6 +121,7 @@ class _GameHistoryScreenState extends ConsumerState<GameHistoryScreen> {
         QueueType.damage => 'Damage',
         QueueType.support => 'Support',
         QueueType.open => 'Open',
+        QueueType.unknownDefaultOpenApi => 'Unknown',
       };
 }
 
@@ -165,5 +166,6 @@ class _GameCard extends StatelessWidget {
         QueueType.damage => 'Damage',
         QueueType.support => 'Support',
         QueueType.open => 'Open',
+        QueueType.unknownDefaultOpenApi => 'Unknown',
       };
 }

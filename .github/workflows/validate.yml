@@ -1,0 +1,99 @@
+name: Validate
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: overwatch_contract_ci
+          POSTGRES_USER: overwatch_ci
+          POSTGRES_PASSWORD: ci-postgres-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U overwatch_ci -d overwatch_contract_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Restore and test .NET
+        run: dotnet test OverwatchStatTracker.slnx --configuration Release
+
+      - name: Analyze and test Flutter
+        working-directory: front
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+          flutter build web --release
+
+      - name: Generate and verify OpenAPI models
+        env:
+          OPENAPI_GENERATOR_VERSION: 7.12.0
+          ConnectionStrings__TrackerDB: Host=127.0.0.1;Port=5432;Database=overwatch_contract_ci;Username=overwatch_ci;Password=ci-postgres-password;GSS Encryption Mode=Disable
+          Database__AutoMigrate: "true"
+          Database__Seed: "false"
+          OpenApi__Enabled: "true"
+          Auth__Jwt__SigningKey: ci-only-signing-key-with-at-least-32-bytes
+          Auth__Local__Enabled: "false"
+          Auth__Oidc__Enabled: "false"
+        run: |
+          dotnet run --project OverwatchTracker.Api/OverwatchTracker.Api.csproj \
+            --configuration Release --no-build --no-launch-profile --urls http://127.0.0.1:8080 \
+            > "$RUNNER_TEMP/openapi-api.log" 2>&1 &
+          api_pid=$!
+          trap 'kill "$api_pid" 2>/dev/null || true' EXIT
+
+          ready=false
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:8080/api/openapi/v1.json --output /dev/null; then
+              ready=true
+              break
+            fi
+            if [ "$attempt" -eq 60 ]; then
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ready" != true ]; then
+            tail -n 100 "$RUNNER_TEMP/openapi-api.log"
+            exit 1
+          fi
+
+          OPENAPI_URL=http://127.0.0.1:8080/api/openapi/v1.json \
+            bash scripts/generate-api-client.sh
+
+          if ! git diff --quiet -- front/lib/api/generated front/pubspec.lock; then
+            echo "Generated Dart models or pubspec.lock are stale. Run scripts/generate-api-client.sh and commit the result."
+            git diff -- front/lib/api/generated front/pubspec.lock
+            exit 1
+          fi
+          untracked=$(git ls-files --others --exclude-standard -- front/lib/api/generated)
+          if [ -n "$untracked" ]; then
+            echo "Generated Dart model files are missing from version control:"
+            printf '%s\n' "$untracked"
+            exit 1
+          fi

@@ -7,6 +7,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:overwatch_tracker/core/api/api_client.dart';
 import 'package:overwatch_tracker/core/config/app_config.dart';
 import 'package:overwatch_tracker/core/storage/token_store.dart';
+import 'package:overwatch_tracker/features/admin/data/admin_repository.dart';
 import 'package:overwatch_tracker/features/games/data/game_repository.dart';
 import 'package:overwatch_tracker/features/games/domain/game_models.dart';
 import 'package:overwatch_tracker/features/modes/data/catalog_repository.dart';
@@ -43,7 +44,7 @@ void main() {
 
   tearDown(() => apiClient.close());
 
-  test('catalog repository deserializes game modes and queue flags', () async {
+  test('catalog repository deserializes game modes and allowed queues', () async {
     apiClient.dio.httpClientAdapter = _JsonAdapter((options) {
       expect(options.uri.path, '/api/modes');
       return _jsonResponse([
@@ -53,7 +54,7 @@ void main() {
           'name': '5v5 Role Queue',
           'teamSize': 5,
           'rankSystem': 'Standard',
-          'allowedQueues': 'Tank, Damage, Support, Open',
+          'allowedQueues': ['Tank', 'Damage', 'Support', 'Open'],
           'displayOrder': 1,
           'isActive': true,
         },
@@ -64,7 +65,50 @@ void main() {
 
     expect(modes, hasLength(1));
     expect(modes.single.rankSystem, RankSystem.standard);
-    expect(modes.single.allowedQueues, containsAll(QueueType.values));
+    expect(modes.single.allowedQueues, [QueueType.tank, QueueType.damage, QueueType.support, QueueType.open]);
+  });
+
+  test('admin season group serializes DateOnly fields as calendar dates', () async {
+    final startDate = DateTime(2026, 12, 8);
+    apiClient.dio.httpClientAdapter = _JsonAdapter((options) {
+      expect(options.uri.path, '/api/admin/season-groups');
+      final requestBody = options.data;
+      final payload = requestBody is String
+          ? jsonDecode(requestBody) as Map<String, dynamic>
+          : requestBody as Map<String, dynamic>;
+      expect(payload['startDate'], '2026-12-08');
+      expect(payload['endDate'], isNull);
+      expect(payload['seasons'], [
+        {'modeId': 3, 'include': true, 'heroIds': [1], 'mapIds': [2]},
+      ]);
+      return _jsonResponse({
+        'id': 12,
+        'name': 'Season 6',
+        'number': 6,
+        'startDate': '2026-12-08',
+        'endDate': null,
+        'seasons': [],
+      });
+    });
+
+    final group = await AdminRepository(apiClient).createSeasonGroup(
+      name: 'Season 6',
+      number: 6,
+      startDate: startDate,
+      seasons: [
+        const AdminSeasonDraft(
+          modeId: 3,
+          modeSlug: 'stadium',
+          modeName: 'Stadium',
+          include: true,
+          heroIds: [1],
+          mapIds: [2],
+        ),
+      ],
+    );
+
+    expect(group.id, 12);
+    expect(group.startDate, DateTime(2026, 12, 8));
   });
 
   test('game repository sends season and queue filters and parses the page', () async {

@@ -9,6 +9,8 @@ La configuration de l’API suit la convention ASP.NET `Section__Key`. En Docker
 | `ConnectionStrings__TrackerDB` | Oui | Chaîne PostgreSQL. Dans Compose, utiliser `Host=postgres;Port=5432;Database=...;Username=...;Password=...`. |
 | `Database__AutoMigrate` | Non | `true` : applique les migrations au démarrage. |
 | `Database__Seed` | Non | `true` : insère les catalogues manquants et le groupe initial. |
+| `OpenApi__Enabled` | Non | `false` : expose Swagger UI sur `/api/swagger/index.html` et le document sur `/api/openapi/v1.json` lorsqu’il vaut `true`. À activer uniquement dans un environnement de confiance. |
+| `Cors__AllowedOrigins` | Non | Liste optionnelle d’origines exactes séparées par `;`, par exemple `http://localhost:5001;http://127.0.0.1:5001`. Laisser vide si le front utilise le proxy nginx de même origine. |
 | `Auth__Jwt__SigningKey` | Oui | Clé aléatoire d’au moins 32 octets UTF-8. |
 | `Auth__Jwt__Issuer` | Non | `OverwatchStatTracker`. |
 | `Auth__Jwt__AccessTokenMinutes` | Non | Durée du JWT d’accès, `15` minutes. |
@@ -28,11 +30,12 @@ La configuration de l’API suit la convention ASP.NET `Section__Key`. En Docker
 | `Auth__AllowedRedirectUris` | Si OIDC | Liste exacte séparée par `;`, par exemple `https://tracker.example/auth.html;owtracker://auth`. |
 | `App__PublicUrl` | Si OIDC derrière proxy | URL publique du front ; l’API ajoute `/api/auth/oidc/signin-oidc` pour le callback IdP. |
 | `DataProtection__KeyRingPath` | Compose | Chemin du key ring ASP.NET ; Compose le monte sur le volume `data_protection_keys`. |
-| `API_BASE_URL` | Non | URL de l’API côté Flutter Web ; Compose utilise `/api` et nginx proxifie la requête. |
+| `API_BASE_URL` | Non | URL de l’API côté Flutter ; la fournir avec `--dart-define=API_BASE_URL=...`. Compose utilise `/api` et nginx proxifie la requête. |
 | `POSTGRES_DB` | Compose | Nom de la base créée par PostgreSQL. |
 | `POSTGRES_USER` | Compose | Utilisateur PostgreSQL. |
 | `POSTGRES_PASSWORD` | Compose | Mot de passe PostgreSQL. |
 | `FRONT_PORT` | Compose | Port publié par nginx, défaut `8080`. |
+| `API_PORT` | Compose de développement | Port local de l’API, défaut `8080`. |
 | `ASPNETCORE_ENVIRONMENT` | Compose | Environnement ASP.NET, défaut `Production`. |
 
 Pour une liste d’URI configurée comme clés hiérarchiques, ASP.NET accepte aussi `Auth__AllowedRedirectUris__0`, `Auth__AllowedRedirectUris__1`, etc.
@@ -68,3 +71,13 @@ Auth__AllowedRedirectUris=https://tracker.example/auth.html;owtracker://auth
 Utiliser le realm comme `Authority`, un client de type confidentiel, le flux Authorization Code et `https://tracker.example/api/auth/oidc/signin-oidc` comme redirect URI. Mapper les groupes dans le claim `groups`, puis renseigner l’URL du realm, le secret, `Auth__Oidc__AdminGroup` et la whitelist comme dans l’exemple Authentik.
 
 Le retour vers Flutter ne transporte qu’un code à usage unique, valide 60 secondes. Les JWT sont renvoyés par `POST /api/auth/exchange`, jamais dans l’URL.
+
+## Rider et Swagger local
+
+`OverwatchTracker.Api/Properties/launchSettings.json` fournit le profil Rider/.NET `OverwatchTracker.Api` : il cible `http://localhost:5000`, active `OpenApi__Enabled` et ouvre l’interface Swagger. Swagger UI utilise le générateur OpenAPI ASP.NET Core existant, propose le schéma `Bearer` pour les opérations authentifiées et reste absent lorsque `OpenApi__Enabled=false`.
+
+Les configurations Rider partagées incluent `.run/Flutter Web (local API).run.xml`, qui lance Flutter Web sur le port `5001` avec `API_BASE_URL=http://localhost:5000/api`. Le profil API autorise ces deux origines locales via CORS. Pour les secrets locaux, renseigner `ConnectionStrings:TrackerDB` et `Auth:Jwt:SigningKey` dans User Secrets du projet `OverwatchTracker.Api` ; ne pas ajouter de credentials à `launchSettings.json` ou `.run/`.
+
+La configuration Docker de `.env.example` désactive Swagger par défaut. Swagger expose le contrat de l’API et permet d’envoyer des requêtes, y compris des opérations d’écriture : ne l’activer que sur un environnement de développement ou un réseau privé de confiance.
+
+Pour générer les modèles Dart, voir `docs/api-contracts.md`. Le Compose de développement active OpenAPI pour le watcher ; le Compose de production ne démarre pas le watcher et garde OpenAPI désactivé par défaut.

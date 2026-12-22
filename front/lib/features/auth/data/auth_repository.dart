@@ -12,38 +12,38 @@ class AuthRepository {
   final ApiClient apiClient;
   final TokenStore tokenStore;
 
-  Future<AuthConfig> getConfig() async {
+  Future<AuthConfigDto> getConfig() async {
     final response = await apiClient.dio.get<Map<String, dynamic>>(
       'auth/config',
       options: _publicRequestOptions,
     );
-    return AuthConfig.fromJson(response.data!);
+    return AuthConfigDto.fromJson(response.data!);
   }
 
-  Future<AuthUser> login(String email, String password) async {
+  Future<CurrentUserDto> login(String email, String password) async {
     final tokens = await _requestTokens(
       'auth/login',
-      {'email': email, 'password': password},
+      LoginRequest(email: email, password: password).toJson(),
     );
     await tokenStore.save(tokens);
     return getCurrentUser();
   }
 
-  Future<AuthUser> register(String email, String password, String? displayName) async {
+  Future<CurrentUserDto> register(String email, String password, String? displayName) async {
     final tokens = await _requestTokens(
       'auth/register',
-      {'email': email, 'password': password, 'displayName': displayName},
+      RegisterRequest(email: email, password: password, displayName: displayName).toJson(),
     );
     await tokenStore.save(tokens);
     return getCurrentUser();
   }
 
-  Future<AuthUser> getCurrentUser() async {
+  Future<CurrentUserDto> getCurrentUser() async {
     final response = await apiClient.dio.get<Map<String, dynamic>>('auth/me');
-    return AuthUser.fromJson(response.data!);
+    return CurrentUserDto.fromJson(response.data!);
   }
 
-  Future<AuthUser> loginWithOidc() async {
+  Future<CurrentUserDto> loginWithOidc() async {
     final redirectUri = kIsWeb ? Uri.base.resolve('/auth.html').toString() : 'owtracker://auth';
     final challengeUri = Uri.parse(apiClient.dio.options.baseUrl)
         .resolve('auth/oidc/challenge')
@@ -57,7 +57,7 @@ class AuthRepository {
       throw const FormatException('The OIDC callback did not contain an authorization code.');
     }
 
-    final tokens = await _requestTokens('auth/exchange', {'code': code});
+    final tokens = await _requestTokens('auth/exchange', ExchangeRequest(code: code).toJson());
     await tokenStore.save(tokens);
     return getCurrentUser();
   }
@@ -68,7 +68,7 @@ class AuthRepository {
       if (refreshToken != null) {
         await apiClient.dio.post<void>(
           'auth/logout',
-          data: {'refreshToken': refreshToken},
+          data: LogoutRequest(refreshToken: refreshToken).toJson(),
           options: _publicRequestOptions,
         );
       }
@@ -79,13 +79,13 @@ class AuthRepository {
     }
   }
 
-  Future<TokenPair> _requestTokens(String path, Map<String, Object?> data) async {
+  Future<TokenPairDto> _requestTokens(String path, Map<String, dynamic> data) async {
     final response = await apiClient.dio.post<Map<String, dynamic>>(
       path,
       data: data,
       options: _publicRequestOptions,
     );
-    return TokenPair.fromJson(response.data!);
+    return TokenPairDto.fromJson(response.data!);
   }
 
   static final _publicRequestOptions = Options(

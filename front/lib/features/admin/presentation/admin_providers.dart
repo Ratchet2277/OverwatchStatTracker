@@ -7,12 +7,26 @@ final adminRepositoryProvider = Provider<AdminRepository>(
   (ref) => AdminRepository(ref.watch(apiClientProvider)),
 );
 
-final adminHeroesProvider = FutureProvider((ref) => ref.watch(adminRepositoryProvider).getHeroes());
+final adminHeroesProvider = FutureProvider(
+  (ref) => ref.watch(adminRepositoryProvider).getHeroes(),
+);
 
-final adminMapsProvider = FutureProvider((ref) => ref.watch(adminRepositoryProvider).getMaps());
+final adminMapsProvider = FutureProvider(
+  (ref) => ref.watch(adminRepositoryProvider).getMaps(),
+);
 
-final adminModesProvider = FutureProvider((ref) => ref.watch(adminRepositoryProvider).getModes());
+final adminModesProvider = FutureProvider(
+  (ref) => ref.watch(adminRepositoryProvider).getModes(),
+);
 
-final adminSeasonGroupsProvider = FutureProvider((ref) => ref.watch(adminRepositoryProvider).getSeasonGroups());
+final adminSeasonGroupsProvider = FutureProvider(
+  (ref) => ref.watch(adminRepositoryProvider).getSeasonGroups(),
+);
 
-final adminSeasonDraftProvider = FutureProvider((ref) => ref.watch(adminRepositoryProvider).getSeasonGroupDraft());
+final adminSeasonDraftProvider = FutureProvider(
+  (ref) => ref.watch(adminRepositoryProvider).getSeasonGroupDraft(),
+);
+
+final adminTestGamesAvailableProvider = FutureProvider<bool>(
+  (ref) => ref.watch(adminRepositoryProvider).canGenerateTestGames(),
+);

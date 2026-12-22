@@ -13,8 +13,8 @@ class AuthState {
   });
 
   final bool isLoading;
-  final AuthConfig? config;
-  final AuthUser? user;
+  final AuthConfigDto? config;
+  final CurrentUserDto? user;
   final String? error;
 
   bool get isAuthenticated => user != null;
@@ -69,7 +69,7 @@ class AuthController extends Notifier<AuthState> {
     state = AuthState(isLoading: state.isLoading, config: state.config, user: state.user);
   }
 
-  Future<void> _authenticate(Future<AuthUser> Function() action) async {
+  Future<void> _authenticate(Future<CurrentUserDto> Function() action) async {
     final config = state.config;
     state = AuthState(isLoading: true, config: config);
     try {

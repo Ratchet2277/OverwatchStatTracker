@@ -1,0 +1,20 @@
+{
+  "profiles": {
+    "OverwatchTracker.Api": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "launchUrl": "api/swagger/index.html",
+      "applicationUrl": "http://localhost:5000",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "OpenApi__Enabled": "true",
+        "Cors__AllowedOrigins": "http://localhost:5001;http://127.0.0.1:5001",
+        "Database__AutoMigrate": "true",
+        "Database__Seed": "true",
+        "Auth__Local__Enabled": "true",
+        "Auth__Local__AllowRegistration": "true",
+        "Auth__Oidc__Enabled": "false"
+      }
+    }
+  }
+}

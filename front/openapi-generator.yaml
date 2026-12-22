@@ -1,0 +1,7 @@
+pubName: overwatch_tracker
+pubVersion: 1.0.0
+sourceFolder: api/generated
+serializationLibrary: json_serializable
+enumUnknownDefaultCase: true
+finalProperties: true
+sortModelPropertiesByRequiredFlag: true

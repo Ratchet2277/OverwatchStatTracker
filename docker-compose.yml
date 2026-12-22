@@ -25,6 +25,8 @@ services:
       ConnectionStrings__TrackerDB: "${ConnectionStrings__TrackerDB}"
       Database__AutoMigrate: ${Database__AutoMigrate}
       Database__Seed: ${Database__Seed}
+      OpenApi__Enabled: ${OpenApi__Enabled:-false}
+      Cors__AllowedOrigins: ${Cors__AllowedOrigins:-}
       Auth__Jwt__SigningKey: ${Auth__Jwt__SigningKey}
       Auth__Jwt__Issuer: ${Auth__Jwt__Issuer}
       Auth__Jwt__AccessTokenMinutes: ${Auth__Jwt__AccessTokenMinutes}

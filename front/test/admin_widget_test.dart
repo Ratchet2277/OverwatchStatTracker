@@ -51,17 +51,17 @@ void main() {
                     context: context,
                     builder: (_) => SeasonGroupWizardDialog(
                       drafts: modeDrafts,
-                      heroes: const [
+                      heroes: [
                         HeroDto(
                           id: 1,
                           slug: 'ana',
                           name: 'Ana',
-                          role: HeroRole.support,
+                          role: Role.support,
                           subRole: null,
                           imageUrl: null,
                         ),
                       ],
-                      maps: const [
+                      maps: [
                         MapDto(
                           id: 1,
                           slug: 'ilios',
@@ -102,8 +102,8 @@ void main() {
 
 class _NonAdminAuthController extends AuthController {
   @override
-  AuthState build() => const AuthState(
-        config: AuthConfig(localEnabled: true, registrationEnabled: false, oidcEnabled: false, oidcDisplayName: null),
-        user: AuthUser(id: 'user-id', email: 'player@example.test', displayName: null, roles: []),
+  AuthState build() => AuthState(
+        config: AuthConfigDto(localEnabled: true, registrationEnabled: false, oidcEnabled: false, oidcDisplayName: null),
+        user: CurrentUserDto(id: 'user-id', email: 'player@example.test', displayName: null, roles: []),
       );
 }

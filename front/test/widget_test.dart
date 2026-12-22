@@ -62,14 +62,14 @@ void main() {
   });
 }
 
-GameMode _mode({required int id, required String slug, required String name, RankSystem rankSystem = RankSystem.standard}) =>
-    GameMode(
+GameModeDto _mode({required int id, required String slug, required String name, RankSystem rankSystem = RankSystem.standard}) =>
+    GameModeDto(
       id: id,
       slug: slug,
       name: name,
       teamSize: 5,
       rankSystem: rankSystem,
-      allowedQueues: {QueueType.tank},
+      allowedQueues: [QueueType.tank],
       displayOrder: 1,
       isActive: true,
     );
@@ -85,17 +85,17 @@ SeasonDto _season() => SeasonDto(
       startDate: DateTime(2026, 12, 8),
       endDate: null,
       heroPool: [
-        const HeroDto(
+        HeroDto(
           id: 1,
           slug: 'ana',
           name: 'Ana',
-          role: HeroRole.support,
+          role: Role.support,
           subRole: null,
           imageUrl: null,
         ),
       ],
       mapPool: [
-        const MapDto(
+        MapDto(
           id: 1,
           slug: 'arena-victoriae',
           name: 'Arena Victoriae',

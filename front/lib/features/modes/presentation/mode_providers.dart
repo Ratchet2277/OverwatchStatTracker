@@ -9,11 +9,11 @@ final catalogRepositoryProvider = Provider<CatalogRepository>(
   (ref) => CatalogRepository(ref.watch(apiClientProvider)),
 );
 
-final gameModesProvider = FutureProvider<List<GameMode>>(
+final gameModesProvider = FutureProvider<List<GameModeDto>>(
   (ref) => ref.watch(catalogRepositoryProvider).getModes(),
 );
 
-final modeSeasonsProvider = FutureProvider.family<List<SeasonSummary>, int>(
+final modeSeasonsProvider = FutureProvider.family<List<SeasonSummaryDto>, int>(
   (ref, modeId) => ref.watch(catalogRepositoryProvider).getSeasons(modeId),
 );
 
@@ -71,7 +71,7 @@ class SelectedSeasonController extends Notifier<int?> {
 
 final selectedSeasonProvider = NotifierProvider<SelectedSeasonController, int?>(SelectedSeasonController.new);
 
-final selectedGameModeProvider = FutureProvider<GameMode?>((ref) async {
+final selectedGameModeProvider = FutureProvider<GameModeDto?>((ref) async {
   final modes = await ref.watch(gameModesProvider.future);
   if (modes.isEmpty) {
     return null;
@@ -104,9 +104,9 @@ final selectedSeasonDataProvider = FutureProvider<SeasonDto?>((ref) async {
   var selectedId = await ref.read(selectedSeasonProvider.notifier).restoreForMode(mode.slug);
   if (selectedId == null || seasons.every((season) => season.id != selectedId)) {
     final current = await ref.read(catalogRepositoryProvider).getCurrentSeason(mode.id);
-    selectedId = current?.id ?? seasons.first.id;
-    await ref.read(selectedSeasonProvider.notifier).select(mode.slug, selectedId);
-    return current ?? ref.read(catalogRepositoryProvider).getSeason(selectedId);
+    final currentId = current?.id ?? seasons.first.id;
+    await ref.read(selectedSeasonProvider.notifier).select(mode.slug, currentId);
+    return current ?? ref.read(catalogRepositoryProvider).getSeason(currentId);
   }
 
   return ref.read(catalogRepositoryProvider).getSeason(selectedId);

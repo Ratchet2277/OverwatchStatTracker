@@ -2,6 +2,7 @@ using Business.Contracts;
 using DomainModel.Types;
 using Dto;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 namespace OverwatchTracker.Api.Controllers;
@@ -35,6 +36,7 @@ public sealed class GamesController(IGameBusiness gameBusiness) : ControllerBase
     }
 
     [HttpPost]
+    [ProducesResponseType(typeof(GameDto), StatusCodes.Status201Created)]
     public async Task<ActionResult<GameDto>> Add(
         SaveGameRequest request,
         CancellationToken cancellationToken)

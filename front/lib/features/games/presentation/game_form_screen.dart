@@ -89,9 +89,7 @@ class _GameFormScreenState extends ConsumerState<GameFormScreen> {
         enemyScore: int.parse(_enemyScoreController.text),
         isPlacement: _isPlacement,
         playedAt: _playedAt,
-        tier: tier,
-        division: _division,
-        progress: _progress,
+        rank: RankInput(tier: tier, division: _division, progress: _progress),
       );
 
       await ref.read(gameRepositoryProvider).save(request);
@@ -126,6 +124,9 @@ class _GameFormScreenState extends ConsumerState<GameFormScreen> {
 
     final selectedMode = mode.value!;
     final selectedSeason = season.value!;
+    if (selectedMode.rankSystem == RankSystem.unknownDefaultOpenApi) {
+      return const Center(child: Text('This game mode uses an unsupported rank system.'));
+    }
     if (selectedSeason.mapPool.isEmpty || selectedSeason.heroPool.isEmpty || selectedMode.allowedQueues.isEmpty) {
       return const Center(child: Text('This season has no maps, heroes, or queues available.'));
     }
@@ -268,5 +269,6 @@ class _GameFormScreenState extends ConsumerState<GameFormScreen> {
         QueueType.damage => 'Damage',
         QueueType.support => 'Support',
         QueueType.open => 'Open',
+        QueueType.unknownDefaultOpenApi => 'Unknown',
       };
 }

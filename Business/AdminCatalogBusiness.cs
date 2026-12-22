@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Business.Contracts;
 using DAL;
 using DomainModel;
+using DomainModel.Types;
 using Dto;
 using Microsoft.EntityFrameworkCore;
 
@@ -169,7 +170,7 @@ public sealed class AdminCatalogBusiness(TrackerContext context) : IAdminCatalog
             Name = request.Name.Trim(),
             TeamSize = request.TeamSize,
             RankSystem = request.RankSystem,
-            AllowedQueues = request.AllowedQueues,
+            AllowedQueues = request.AllowedQueues.ToFlags(),
             DisplayOrder = request.DisplayOrder,
             IsActive = request.IsActive
         };
@@ -196,7 +197,7 @@ public sealed class AdminCatalogBusiness(TrackerContext context) : IAdminCatalog
         mode.Name = request.Name.Trim();
         mode.TeamSize = request.TeamSize;
         mode.RankSystem = request.RankSystem;
-        mode.AllowedQueues = request.AllowedQueues;
+        mode.AllowedQueues = request.AllowedQueues.ToFlags();
         mode.DisplayOrder = request.DisplayOrder;
         mode.IsActive = request.IsActive;
         await context.SaveChangesAsync(cancellationToken);

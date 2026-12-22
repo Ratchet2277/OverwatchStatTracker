@@ -27,7 +27,7 @@ class StatsRepository {
       'stats/average-progress',
       queryParameters: {
         'seasonId': seasonId,
-        if (queue != null) 'queue': _queueName(queue),
+        if (queue != null) 'queue': queue.value,
       },
     );
     return AverageProgressDto.fromJson(response.data!);
@@ -38,16 +38,9 @@ class StatsRepository {
       'stats/$route',
       queryParameters: {
         'seasonId': seasonId,
-        if (queue != null) 'queue': _queueName(queue),
+        if (queue != null) 'queue': queue.value,
       },
     );
     return SeriesDto.fromJson(response.data!);
   }
-
-  String _queueName(QueueType queue) => switch (queue) {
-        QueueType.tank => 'Tank',
-        QueueType.damage => 'Damage',
-        QueueType.support => 'Support',
-        QueueType.open => 'Open',
-      };
 }

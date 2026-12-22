@@ -23,7 +23,7 @@ public sealed record SaveGameModeRequest(
     [param: Required, StringLength(100)] string Name,
     [param: Range(1, 12)] int TeamSize,
     RankSystem RankSystem,
-    QueueFlags AllowedQueues,
+    IReadOnlyList<QueueType> AllowedQueues,
     int DisplayOrder,
     bool IsActive);
 

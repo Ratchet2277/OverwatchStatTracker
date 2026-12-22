@@ -10,7 +10,7 @@ final gameRepositoryProvider = Provider<GameRepository>(
   (ref) => GameRepository(ref.watch(apiClientProvider)),
 );
 
-final gamesProvider = FutureProvider.family<PagedResult<GameDto>, GameQuery>(
+final gamesProvider = FutureProvider.family<PagedResultOfGameDto, GameQuery>(
   (ref, query) => ref.watch(gameRepositoryProvider).getGames(
         seasonId: query.seasonId,
         queue: query.queue,

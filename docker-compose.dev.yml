@@ -1,0 +1,58 @@
+services:
+  postgres:
+    volumes:
+      - postgres_dev_data:/var/lib/postgresql/data
+
+  api:
+    build:
+      context: .
+      dockerfile: OverwatchTracker.Api/Dockerfile
+      target: build
+    command:
+      - dotnet
+      - watch
+      - --project
+      - OverwatchTracker.Api/OverwatchTracker.Api.csproj
+      - run
+      - --no-launch-profile
+      - --urls
+      - http://0.0.0.0:8080
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__TrackerDB: Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};GSS Encryption Mode=Disable
+      OpenApi__Enabled: "true"
+      Cors__AllowedOrigins: "${Cors__AllowedOrigins:-http://localhost:5001;http://127.0.0.1:5001}"
+      Auth__Jwt__SigningKey: ${Auth__Jwt__SigningKey:-local-openapi-dev-signing-key-change-before-use-123456}
+      Auth__Local__Enabled: "true"
+      Auth__Local__AllowRegistration: "true"
+      Auth__Oidc__Enabled: "false"
+    volumes:
+      - .:/src
+      - dev_nuget_cache:/root/.nuget/packages
+    ports:
+      - "${API_PORT:-8080}:8080"
+
+  front:
+    profiles:
+      - production
+
+  contract-watcher:
+    build:
+      context: .
+      dockerfile: scripts/openapi-watcher.Dockerfile
+      args:
+        OPENAPI_GENERATOR_VERSION: ${OPENAPI_GENERATOR_VERSION:-7.12.0}
+    restart: unless-stopped
+    environment:
+      OPENAPI_URL: http://api:8080/api/openapi/v1.json
+      OPENAPI_GENERATOR_JAR: /opt/openapi-generator-cli.jar
+      OPENAPI_POLL_SECONDS: ${OPENAPI_POLL_SECONDS:-3}
+    volumes:
+      - .:/workspace
+    depends_on:
+      api:
+        condition: service_started
+
+volumes:
+  postgres_dev_data:
+  dev_nuget_cache:

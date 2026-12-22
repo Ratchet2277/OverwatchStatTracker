@@ -50,9 +50,9 @@ class ApiClient {
   final TokenStore tokenStore;
   final Dio dio;
   final Dio _refreshDio;
-  Future<TokenPair?>? _refreshInProgress;
+  Future<TokenPairDto?>? _refreshInProgress;
 
-  Future<TokenPair?> _refreshTokens() {
+  Future<TokenPairDto?> _refreshTokens() {
     final activeRefresh = _refreshInProgress;
     if (activeRefresh != null) {
       return activeRefresh;
@@ -63,7 +63,7 @@ class ApiClient {
     return refresh.whenComplete(() => _refreshInProgress = null);
   }
 
-  Future<TokenPair?> _performRefresh() async {
+  Future<TokenPairDto?> _performRefresh() async {
     final refreshToken = await tokenStore.readRefreshToken();
     if (refreshToken == null) {
       return null;
@@ -72,9 +72,9 @@ class ApiClient {
     try {
       final response = await _refreshDio.post<Map<String, dynamic>>(
         'auth/refresh',
-        data: {'refreshToken': refreshToken},
+        data: RefreshRequest(refreshToken: refreshToken).toJson(),
       );
-      final tokens = TokenPair.fromJson(response.data!);
+      final tokens = TokenPairDto.fromJson(response.data!);
       await tokenStore.save(tokens);
       return tokens;
     } on DioException {
