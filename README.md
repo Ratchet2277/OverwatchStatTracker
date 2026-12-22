@@ -41,7 +41,7 @@ ASPNETCORE_ENVIRONMENT=Development dotnet run --project OverwatchTracker.Api -- 
 
 Rider importe le profil `OverwatchTracker.Api` de `OverwatchTracker.Api/Properties/launchSettings.json`. Il lance l’API sur `http://localhost:5000`, active Swagger pour ce profil et ouvre `http://localhost:5000/api/swagger/index.html`. Le fichier partagé `.run/Flutter Web (local API).run.xml` lance Flutter Web sur le port `5001` et le relie à cette API. Il faut démarrer les deux configurations pour utiliser le front en mode debug.
 
-Prérequis : Rider avec les plugins .NET et Flutter, le SDK Flutter et PostgreSQL 17 disponible localement. Pour démarrer PostgreSQL avec le dépôt, copier `.env.example` vers `.env`, puis lancer `docker compose up -d postgres`. Les secrets utilisés par le profil API restent dans User Secrets et ne sont pas enregistrés dans les profils partagés :
+Prérequis : Rider avec les plugins .NET, Flutter et Docker, le SDK Flutter, et une connexion Docker configurée dans Rider. Pour démarrer PostgreSQL avec le dépôt, copier `.env.example` vers `.env`, puis lancer `docker compose up -d postgres`. Les secrets utilisés par le profil API restent dans User Secrets et ne sont pas enregistrés dans les profils partagés :
 
 ```sh
 dotnet user-secrets set --project OverwatchTracker.Api/OverwatchTracker.Api.csproj "ConnectionStrings:TrackerDB" "Host=localhost;Port=5432;Database=overwatch_tracker;Username=overwatch_tracker;Password=replace-this-database-password;GSS Encryption Mode=Disable"
@@ -49,6 +49,8 @@ dotnet user-secrets set --project OverwatchTracker.Api/OverwatchTracker.Api.cspr
 ```
 
 Le profil API autorise CORS uniquement depuis les origines Flutter locales `http://localhost:5001` et `http://127.0.0.1:5001`. Pour les autres profils, configurer `Cors__AllowedOrigins` explicitement. Dans Docker, le front nginx et l’API partagent la même origine et CORS reste désactivé par défaut.
+
+La configuration partagée `.run/Docker Compose (development).run.xml` lance la pile API de développement avec `docker-compose.yml` et `docker-compose.dev.yml`, en reconstruisant les images. Après avoir configuré une connexion Docker dans Rider et copié `.env.example` vers `.env`, sélectionnez `Docker Compose (development)` dans les configurations d’exécution. Le front nginx de production n’est pas démarré ; l’API est disponible sur `http://localhost:8080`, et PostgreSQL utilise le volume dédié `postgres_dev_data`. Arrêter cette configuration ne supprime pas le volume ni les données.
 
 ### Flutter Web
 
