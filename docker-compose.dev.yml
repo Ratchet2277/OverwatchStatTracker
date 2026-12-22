@@ -2,6 +2,8 @@ services:
   postgres:
     volumes:
       - postgres_dev_data:/var/lib/postgresql/data
+    ports:
+      - "8085:5432"
 
   api:
     build:
