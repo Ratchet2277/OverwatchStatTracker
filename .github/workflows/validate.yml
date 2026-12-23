@@ -30,6 +30,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Verify OpenAPI generator file permissions
+        env:
+          OPENAPI_GENERATOR_VERSION: 7.12.0
+        run: python3 -B tests/test_generate_api_client_permissions.py
+
       - name: Validate Compose environment mappings
         run: |
           python3 -B tests/test_validate_compose_env.py

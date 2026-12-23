@@ -23,6 +23,8 @@ if [[ -n "${OPENAPI_GENERATOR_JAR:-}" ]]; then
     --global-property models,modelDocs=false,modelTests=false
 else
   docker run --rm \
+    --user "$(id -u):$(id -g)" \
+    --env HOME=/tmp \
     -v "$temporary_dir:/local" \
     -v "$root_dir/front/openapi-generator.yaml:/config/openapi-generator.yaml:ro" \
     "openapitools/openapi-generator-cli:v$generator_version" generate \

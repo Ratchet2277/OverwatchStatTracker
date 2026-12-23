@@ -12,7 +12,7 @@ La génération requiert Docker, Flutter/Dart et une API démarrée avec OpenAPI
 OPENAPI_URL=http://localhost:8080/api/openapi/v1.json bash scripts/generate-api-client.sh
 ```
 
-Le script récupère le document, lance la version figée du générateur dans un conteneur, formate les modèles, puis exécute `build_runner` pour créer les fichiers `.g.dart`. Une installation Flutter locale doit pouvoir exécuter `flutter pub get`.
+Le script récupère le document, lance la version figée du générateur dans un conteneur sous le même UID/GID que l’utilisateur qui exécute le script, formate les modèles, puis exécute `build_runner` pour créer les fichiers `.g.dart`. Cela évite de créer des fichiers root dans le dossier temporaire monté depuis l’hôte et garantit que le nettoyage du dossier reste possible. Une installation Flutter locale doit pouvoir exécuter `flutter pub get`.
 
 ## Watcher Docker de développement
 
@@ -28,4 +28,6 @@ Le front local peut être lancé sur le port `5001` avec `API_BASE_URL=http://lo
 
 ## CI GitHub Actions
 
-`.github/workflows/validate.yml` exécute `dotnet test`, `flutter analyze`, `flutter test` et `flutter build web`. Il démarre ensuite une API éphémère avec PostgreSQL, regénère les modèles avec la même version, et échoue si les fichiers générés ou `front/pubspec.lock` diffèrent du dépôt (y compris les fichiers générés manquants).
+`.github/workflows/validate.yml` exécute un test de permissions utilisant réellement OpenAPI Generator dans Docker, puis `dotnet test`, `flutter analyze`, `flutter test` et `flutter build web`. Le test vérifie que le générateur s’exécute avec l’UID/GID du runner, que ses fichiers appartiennent au runner et que le dossier temporaire est supprimé. Le workflow démarre ensuite une API éphémère avec PostgreSQL, régénère les modèles avec la même version, et échoue si les fichiers générés ou `front/pubspec.lock` diffèrent du dépôt (y compris les fichiers générés manquants).
+
+Le watcher de `docker-compose.dev.yml` lance Java directement dans son propre conteneur ; ce réglage UID/GID concerne le script `scripts/generate-api-client.sh` et la génération du workflow CI, pas le watcher.
