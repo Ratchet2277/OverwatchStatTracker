@@ -13,6 +13,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
@@ -27,9 +29,29 @@ if (TestGameCommand.IsCommand(args))
     return;
 }
 
-var builder = WebApplication.CreateBuilder(args);
-var connectionString = builder.Configuration.GetConnectionString("TrackerDB")
-    ?? throw new InvalidOperationException("ConnectionStrings:TrackerDB must be configured.");
+var isOpenApiExport = args.Length > 0 && args[0] == "export-openapi";
+if (isOpenApiExport && (args.Length != 2 || string.IsNullOrWhiteSpace(args[1])))
+{
+    Console.Error.WriteLine("Usage: OverwatchTracker.Api export-openapi <output-file>");
+    Environment.ExitCode = 2;
+    return;
+}
+
+var builder = WebApplication.CreateBuilder(isOpenApiExport ? [] : args);
+if (isOpenApiExport)
+{
+    builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+    {
+        ["Auth:Jwt:SigningKey"] = "openapi-export-only-signing-key-not-for-runtime",
+        ["Auth:Local:Enabled"] = "false",
+        ["Auth:Oidc:Enabled"] = "false",
+        ["Database:AutoMigrate"] = "false",
+        ["Database:Seed"] = "false",
+        ["OpenApi:Enabled"] = "true"
+    });
+    builder.WebHost.UseUrls("http://127.0.0.1:0");
+}
+
 var jwtOptions = builder.Configuration.GetSection("Auth:Jwt").Get<JwtOptions>() ?? new JwtOptions();
 var signingKey = Encoding.UTF8.GetBytes(jwtOptions.SigningKey);
 if (signingKey.Length < 32)
@@ -37,16 +59,24 @@ if (signingKey.Length < 32)
     throw new InvalidOperationException("Auth:Jwt:SigningKey must contain at least 32 UTF-8 bytes.");
 }
 
-builder.Services.AddDbContext<TrackerContext>(options =>
-    options.UseNpgsql(connectionString, postgres => postgres.EnableRetryOnFailure()));
-builder.Services.AddIdentityCore<User>(options => options.SignIn.RequireConfirmedAccount = false)
-    .AddRoles<IdentityRole>()
-    .AddEntityFrameworkStores<TrackerContext>();
-var dataProtectionPath = builder.Configuration["DataProtection:KeyRingPath"];
+if (!isOpenApiExport)
+{
+    var connectionString = builder.Configuration.GetConnectionString("TrackerDB")
+        ?? throw new InvalidOperationException("ConnectionStrings:TrackerDB must be configured.");
+    builder.Services.AddDbContext<TrackerContext>(options =>
+        options.UseNpgsql(connectionString, postgres => postgres.EnableRetryOnFailure()));
+    builder.Services.AddIdentityCore<User>(options => options.SignIn.RequireConfirmedAccount = false)
+        .AddRoles<IdentityRole>()
+        .AddEntityFrameworkStores<TrackerContext>();
+}
+
+var dataProtectionPath = isOpenApiExport
+    ? Path.Combine(Path.GetTempPath(), $"overwatch-openapi-export-{Guid.NewGuid():N}")
+    : builder.Configuration["DataProtection:KeyRingPath"];
 if (!string.IsNullOrWhiteSpace(dataProtectionPath))
 {
     builder.Services.AddDataProtection()
-        .SetApplicationName("OverwatchStatTracker")
+        .SetApplicationName(isOpenApiExport ? "OverwatchStatTracker.OpenApiExport" : "OverwatchStatTracker")
         .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionPath));
 }
 
@@ -182,7 +212,10 @@ builder.Services.AddScoped<TestGameGenerator>();
 
 var app = builder.Build();
 
-await DatabaseInitializer.InitializeAsync(app.Services, app.Configuration);
+if (!isOpenApiExport)
+{
+    await DatabaseInitializer.InitializeAsync(app.Services, app.Configuration);
+}
 
 app.UseExceptionHandler();
 if (allowedCorsOrigins.Length > 0)
@@ -204,6 +237,45 @@ if (app.Configuration.GetValue("OpenApi:Enabled", false))
 
 app.MapControllers();
 app.MapGet("/health", () => Results.Ok(new { status = "healthy" }));
+
+if (isOpenApiExport)
+{
+    try
+    {
+        await app.StartAsync();
+        var address = app.Services.GetRequiredService<IServer>()
+            .Features.Get<IServerAddressesFeature>()?.Addresses
+            .SingleOrDefault(value => value.StartsWith("http://127.0.0.1:", StringComparison.Ordinal));
+        if (address is null)
+        {
+            throw new InvalidOperationException("The API did not expose its temporary localhost address.");
+        }
+
+        using var httpClient = new HttpClient();
+        using var response = await httpClient.GetAsync($"{address}/api/openapi/v1.json");
+        response.EnsureSuccessStatusCode();
+
+        var outputPath = Path.GetFullPath(args[1]);
+        Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
+        await File.WriteAllTextAsync(outputPath, await response.Content.ReadAsStringAsync());
+    }
+    finally
+    {
+        try
+        {
+            await app.StopAsync();
+        }
+        finally
+        {
+            if (!string.IsNullOrWhiteSpace(dataProtectionPath) && Directory.Exists(dataProtectionPath))
+            {
+                Directory.Delete(dataProtectionPath, recursive: true);
+            }
+        }
+    }
+
+    return;
+}
 
 app.Run();
 

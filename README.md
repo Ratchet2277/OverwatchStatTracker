@@ -70,9 +70,14 @@ Pour un développement local où l’API n’est pas proxifiée par nginx, défi
 
 ### Contrats OpenAPI et génération Flutter
 
-Le backend définit les contrats OpenAPI ; les modèles et sérialiseurs Dart générés se trouvent dans `front/lib/api/generated/` et ne doivent pas être édités manuellement. Pour lancer la génération une fois, démarre une API avec `OpenApi__Enabled=true` (ou `OPENAPI_ENABLED=true` dans `.env` avec Compose), puis exécute `OPENAPI_URL=http://localhost:8080/api/openapi/v1.json bash scripts/generate-api-client.sh`.
+Le backend définit les contrats OpenAPI ; les modèles et sérialiseurs Dart générés se trouvent dans `front/lib/api/generated/`, sont ignorés par Git et ne doivent pas être édités manuellement. Pour lancer la génération localement sans base de données, exporte d’abord le contrat puis exécute le générateur :
 
-Pour un développement API conteneurisé avec régénération automatique, copie `.env.example` vers `.env`, puis lance `docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build`. Cette configuration utilise un volume PostgreSQL distinct, le watcher OpenAPI et une API accessible sur `http://localhost:8080`; elle ne démarre pas le front nginx de production. Les workflows GitHub Actions régénèrent le contrat et échouent si les modèles versionnés sont obsolètes. Voir `docs/api-contracts.md`.
+```sh
+dotnet run --project OverwatchTracker.Api/OverwatchTracker.Api.csproj --configuration Release -- export-openapi /tmp/overwatch-openapi.json
+OPENAPI_SPEC_FILE=/tmp/overwatch-openapi.json bash scripts/generate-api-client.sh
+```
+
+Pour un développement API conteneurisé avec régénération automatique, copie `.env.example` vers `.env`, puis lance `docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build`. Cette configuration utilise un volume PostgreSQL distinct, le watcher OpenAPI et une API accessible sur `http://localhost:8080`; elle ne démarre pas le front nginx de production. La CI génère les modèles avant analyse/tests/build Flutter. Le Dockerfile du front exporte aussi le contrat et génère les modèles pendant le build release, sans dépendre d’une API ou d’une base de données en cours d’exécution. Voir `docs/api-contracts.md`.
 
 ## Fonctionnalités
 

@@ -4,15 +4,16 @@ Le backend est la source de vérité des contrats : DTO, enums et schémas de re
 
 ## Code généré
 
-`front/lib/api/generated/model/` et `front/lib/api/generated/api_models.dart` sont générés depuis OpenAPI avec OpenAPI Generator `7.12.0` (`dart-dio`, sérialisation `json_serializable`). Ne pas modifier ces fichiers à la main. Les modèles générés servent aux réponses et aux requêtes JSON ; les repositories gardent `Dio` et ses intercepteurs pour l’authentification, le refresh et la logique UI.
+`front/lib/api/generated/model/` et `front/lib/api/generated/api_models.dart` sont générés depuis OpenAPI avec OpenAPI Generator `7.12.0` (`dart-dio`, sérialisation `json_serializable`). Ce dossier est ignoré par Git : il doit être généré avant l’analyse, les tests ou le build Flutter et ne doit pas être modifié à la main. Les modèles générés servent aux réponses et aux requêtes JSON ; les repositories gardent `Dio` et ses intercepteurs pour l’authentification, le refresh et la logique UI.
 
-La génération requiert Docker, Flutter/Dart et une API démarrée avec OpenAPI activé :
+La génération locale requiert .NET 10, Flutter/Dart et Docker (ou un fichier OpenAPI existant). L’API peut exporter son contrat sans PostgreSQL ni secrets, en démarrant temporairement sur un port localhost dynamique :
 
 ```sh
-OPENAPI_URL=http://localhost:8080/api/openapi/v1.json bash scripts/generate-api-client.sh
+dotnet run --project OverwatchTracker.Api/OverwatchTracker.Api.csproj --configuration Release -- export-openapi /tmp/overwatch-openapi.json
+OPENAPI_SPEC_FILE=/tmp/overwatch-openapi.json bash scripts/generate-api-client.sh
 ```
 
-Le script récupère le document, lance la version figée du générateur dans un conteneur sous le même UID/GID que l’utilisateur qui exécute le script, formate les modèles, puis exécute `build_runner` pour créer les fichiers `.g.dart`. Cela évite de créer des fichiers root dans le dossier temporaire monté depuis l’hôte et garantit que le nettoyage du dossier reste possible. Une installation Flutter locale doit pouvoir exécuter `flutter pub get`.
+Le script lance la version figée du générateur dans un conteneur sous le même UID/GID que l’utilisateur qui l’exécute, formate les modèles, puis exécute `build_runner` pour créer les fichiers `.g.dart`. Cela évite de créer des fichiers root dans le dossier temporaire monté depuis l’hôte et garantit que le nettoyage du dossier reste possible. Une installation Flutter locale doit pouvoir exécuter `flutter pub get`.
 
 ## Watcher Docker de développement
 
@@ -28,6 +29,8 @@ Le front local peut être lancé sur le port `5001` avec `API_BASE_URL=http://lo
 
 ## CI GitHub Actions
 
-`.github/workflows/validate.yml` exécute un test de permissions utilisant réellement OpenAPI Generator dans Docker, puis `dotnet test`, `flutter analyze`, `flutter test` et `flutter build web`. Le test vérifie que le générateur s’exécute avec l’UID/GID du runner, que ses fichiers appartiennent au runner et que le dossier temporaire est supprimé. Le workflow démarre ensuite une API éphémère avec PostgreSQL, régénère les modèles avec la même version, et échoue si les fichiers générés ou `front/pubspec.lock` diffèrent du dépôt (y compris les fichiers générés manquants).
+`.github/workflows/validate.yml` exécute un test de permissions utilisant réellement OpenAPI Generator dans Docker, puis `dotnet test`. Il vérifie ensuite l’export du contrat sans base, génère les modèles et sérialiseurs, puis lance `flutter analyze`, `flutter test` et `flutter build web`. Les modèles absents du checkout ne sont donc pas une dérive : ils sont produits avant toute validation Flutter.
 
 Le watcher de `docker-compose.dev.yml` lance Java directement dans son propre conteneur ; ce réglage UID/GID concerne le script `scripts/generate-api-client.sh` et la génération du workflow CI, pas le watcher.
+
+Le `front/Dockerfile` reconstruit également le projet API dans une étape .NET, exporte le document sans démarrer PostgreSQL, génère les modèles dans l’étape Flutter puis compile le Web. L’image release est ainsi autonome et n’a pas besoin d’une API en cours d’exécution.

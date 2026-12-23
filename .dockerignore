@@ -6,6 +6,7 @@
 tests
 front/.dart_tool
 front/build
+front/lib/api/generated
 front/coverage
 front/.flutter-plugins
 front/.flutter-plugins-dependencies
